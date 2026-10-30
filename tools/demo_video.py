@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import math
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cv2
@@ -96,6 +98,51 @@ def side_view(img, x0, y0, w, h, terrain, half, x_drone, gear_h, pts, est_c, tru
                 cv2.FONT_HERSHEY_SIMPLEX, .5, DIM, 1, cv2.LINE_AA)
 
 
+class LiveStream:
+    """Serves the newest frame as MJPEG on http://127.0.0.1:<port>/ (open it in Chrome: a live window)."""
+
+    def __init__(self, port: int = 8765):
+        self.jpg = None
+        self.cond = threading.Condition()
+        live = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path != "/stream":
+                    page = (b"<html><head><title>Pushpak live</title></head><body style='margin:0;background:#181e24'>"
+                            b"<img src='/stream' style='width:100%;height:auto;display:block'></body></html>")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    self.wfile.write(page)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.end_headers()
+                try:
+                    while True:
+                        with live.cond:
+                            live.cond.wait(timeout=2)
+                            jpg = live.jpg
+                        if jpg is None:
+                            continue
+                        self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n")
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def push(self, img):
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if ok:
+            with self.cond:
+                self.jpg = buf.tobytes()
+                self.cond.notify_all()
+
+
 def text(img, s, org, scale=.6, color=INK, thick=1):
     cv2.putText(img, s, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
 
@@ -108,7 +155,12 @@ def main(argv=None):
     ap.add_argument("--url", default="udpin:0.0.0.0:14540")
     ap.add_argument("--rate", type=float, default=15)
     ap.add_argument("--out", default="reports/demo/demo.mp4")
+    ap.add_argument("--live", action="store_true", help="also stream live to http://127.0.0.1:8765/")
+    ap.add_argument("--wait-s", type=float, default=0.0, help="pause before take-off (time to open the viewers)")
     a = ap.parse_args(argv)
+    live = LiveStream() if a.live else None
+    if live:
+        print("live view: http://127.0.0.1:8765/", flush=True)
 
     cfg = load_config(a.mode)
     cfg["rate_hz"] = a.rate
@@ -174,7 +226,13 @@ def main(argv=None):
                 cv2.polylines(img, [p], False, col, 1, cv2.LINE_AA)
         text(img, "clearance, last 20 s (0-40 cm)", (gx0 + 4, gy0 + 14), .42, DIM)
         vw.write(img)
+        if live:
+            live.push(img)
     m.tick = tick
+    if a.wait_s > 0:
+        import time
+        print(f"taking off in {a.wait_s:.0f} s", flush=True)
+        time.sleep(a.wait_s)
     result = m.run()
     vw.release()
     if a.px4:
