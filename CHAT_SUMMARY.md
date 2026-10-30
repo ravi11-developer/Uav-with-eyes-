@@ -156,6 +156,6 @@ Design choice for the code: config switches for `source: simulated | real camera
 4. Whether to push future work to GitHub.
 
 ## 10. Overnight work (set up 2026-10-30, ~22:30)
-- **Repo:** `github.com/VaNsH-IIIT/pushpak-vimaan-terrain-clearance` (private). Collaborator invited: **`supernova-pg` (Priyanshu Gupta)**. The local clone is `~/UAV-Project`.
-- **Plan:** `PLAN.md`. Two Claude Code sessions work through GitHub issues and PRs. **Claude A** (Vansh's laptop) does the flight side + documents; **Claude B** (Priyanshu's laptop) does perception. Visual HTML assembly guides come last. Work runs until 07:00 and **continues after 07:00 until the user stops it**.
+- **Repo:** `github.com/VaNsH-IIIT/pushpak-vimaan-terrain-clearance` (private). Collaborator invited: **`ravi11-developer` (Ravi)**. The local clone is `~/UAV-Project`.
+- **Plan:** `PLAN.md`. Two Claude Code sessions work through GitHub issues and PRs. **Claude A** (Vansh's laptop) does the flight side + documents; **Claude B** (Ravi's laptop) does perception. Visual HTML assembly guides come last. Work runs until 07:00 and **continues after 07:00 until the user stops it**.
 - The user has authorised working in this repo (branches, PRs, issues). Never push directly to `main`.

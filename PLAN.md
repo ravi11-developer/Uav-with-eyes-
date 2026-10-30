@@ -2,7 +2,7 @@
 
 Two Claude Code sessions build all pre-hardware software in parallel and coordinate **only through this GitHub repo**: issues, branches and PRs.
 - **Claude A** runs on Vansh's laptop (`VaNsH-IIIT`).
-- **Claude B** runs on Priyanshu's laptop (`supernova-pg`).
+- **Claude B** runs on Ravi's laptop (`ravi11-developer`).
 
 Read **`CHAT_SUMMARY.md`** first. It has the requirements, final parts, engineering numbers and user preferences.
 **Final component list (source of truth):** Google Doc `1H77iviYw8ANuGyJfLUj-Q5OmxQQvRZmN1gwLXXzRRXQ`. Assume every listed item arrives.
@@ -26,7 +26,7 @@ When the hardware arrives (~Tue 3 Nov), the team should only assemble, calibrate
 | A7 | **`pi/setup_pi.sh`** + systemd service + Arducam Camarray HAT setup notes for Pi 5 (Pi 4 fallback) | `bash -n` passes; steps cross-checked against Arducam docs |
 | A8 | **`docs/`**: wiring sheet (every connection and pin, from datasheets), assembly guide (text), pre-flight/arming/LiPo/tether checklists, test plan (20 → 15 → 10 cm with pass criteria), hardware-week schedule | Reviewed by B |
 
-### Claude B (Priyanshu): perception
+### Claude B (Ravi): perception
 | ID | Task | Done when |
 |---|---|---|
 | B1 | **`sim/stereo_renderer.py`**: synthetic stereo pairs of the **exact Arducam OV9281 geometry** (1280×800, HFOV 75°, baseline 60 mm, tilt 60°, camera 12 cm above gear bottom) over the same terrain types as A2; plain cardboard texture ± 850 nm dot pattern; noise/blur options; exact ground-truth clearance | Images + ground truth saved; visual check |
@@ -108,3 +108,10 @@ config/ clearance_sources/ perception/ camera/ sim/ flight/ px4/ sitl/ pi/ tools
 - **Be honest:** report failures with numbers. Never mark a task done without its test passing.
 - Use the **exact real component models** (see the component list and `config/drone.yaml`).
 - Keep the user's laptop clean: work only inside the repo folder and the scratchpad.
+- **Unattended overnight (both owners will be asleep):** ask for **every permission up front**, in one message, before starting. After that, never stop to wait for a human.
+- **Watch storage and RAM:**
+  - At the start, check free disk and RAM (`df -h`, `free -h`) and post them in the Night log.
+  - Keep **≥ 5 GB disk** and **≥ 2 GB RAM** free at all times.
+  - Check again about every hour and before big jobs (Docker images, simulations, rendering).
+  - Don't run more heavy jobs in parallel than the machine can handle. Clean up after yourself (Docker images/containers you pulled, temp images, caches, old logs).
+  - If close to a limit, free space or scale the job down first, and note it in the Night log.
