@@ -16,10 +16,12 @@ The controller itself uses the full-precision clearance from the clearance sourc
 from __future__ import annotations
 
 import math
+import os
 import threading
 import time
 
-from pymavlink import mavutil
+os.environ.setdefault("MAVLINK20", "1")   # PX4 speaks MAVLink 2; extension fields (signal_quality) need it
+from pymavlink import mavutil  # noqa: E402
 
 from clearance_sources.base import ClearanceEstimate
 
