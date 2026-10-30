@@ -48,6 +48,7 @@ Check: `python -m tools.load_params px4/params_pushpak.params --url <url> --chec
 - The FS-i6X needs AUX channels 5/6 assigned to SwA/SwC in *Functions setup → Aux. channels*.
 
 ## Values that need checking on the real board
+- `EKF2_RNG_POS_Z`: the vision range is measured from the **gear bottom**, so set it to the gear bottom's height below the Pixhawk (FRD, positive down, ≈ +0.15 m on this frame). Measure it.
 - `MPC_THR_HOVER 0.45`: guess for 2212 1000KV + 10×4.5 on 3S at ~1.4 kg. Check the hover throttle in the first tethered hover (log `hover_thrust_estimate`).
 - `EKF2_RNG_POS_X 0.10`: camera 10 cm ahead of the centre (from `config/drone.yaml`), measure.
 - `EKF2_OF_POS_X`: MTF-01 position relative to the Pixhawk, measure.

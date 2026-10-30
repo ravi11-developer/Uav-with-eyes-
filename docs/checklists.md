@@ -34,6 +34,7 @@ Print these. Tick every line, every flight. **Two people** for every powered tes
 - [ ] **Tether** attached to the frame centre, other end held/anchored, length < 1.5 m.
 - [ ] People ≥ 2 m away, eye protection for anyone close.
 - [ ] Phone on tripod recording the side view against the tape measure (ground truth).
+- [ ] Drone on the start line, **nose pointing along the course** (the mission flies along the heading it has when armed), projector on.
 - [ ] Fire extinguisher / sand bucket + LiPo bag within reach.
 
 ## C. Arming and the mission
