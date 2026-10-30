@@ -26,6 +26,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from clearance_sources.fake_terrain import Terrain
+from perception.geometry import attitude_matrix, camera_rotation
 
 
 @dataclass
@@ -53,18 +54,8 @@ class StereoRig:
         return np.array([[f, 0, self.width * scale / 2], [0, f, self.height * scale / 2], [0, 0, 1.0]])
 
     def rotation(self, roll: float = 0.0, pitch: float = 0.0) -> np.ndarray:
-        """Columns = camera x (right), y (down), z (optical) axes in the FLU world.
-        roll/pitch: drone attitude (FRD convention: +pitch = nose up, +roll = right side down)."""
-        t = math.radians(self.tilt_deg)
-        zc = np.array([math.cos(t), 0.0, -math.sin(t)])
-        xc = np.array([0.0, -1.0, 0.0])
-        yc = np.cross(zc, xc)
-        R_cam = np.column_stack([xc, yc, zc])
-        # Drone attitude: pitch about world y (left) axis, nose up = positive FRD pitch.
-        cp, sp, cr, sr = math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
-        Ry = np.array([[cp, 0, -sp], [0, 1, 0], [sp, 0, cp]])      # nose up for +pitch in FLU
-        Rx = np.array([[1, 0, 0], [0, cr, sr], [0, -sr, cr]])      # right side down for +roll
-        return Ry @ Rx @ R_cam
+        """Camera axes in the FLU world (see perception.geometry.camera_rotation)."""
+        return camera_rotation(self.tilt_deg, roll, pitch)
 
 
 def _segments(terrain: Terrain):
@@ -159,9 +150,10 @@ class StereoRenderer:
         self.rays_cam /= np.linalg.norm(self.rays_cam, axis=1, keepdims=True)
         self.K = K
 
-    def camera_origins(self, x_drone: float, gear_height: float, R: np.ndarray):
-        c = np.array([x_drone, 0.0, gear_height]) + R @ np.zeros(3)
-        centre = c + np.array([self.rig.cam_ahead_m, 0.0, self.rig.cam_height_above_gear_m])
+    def camera_origins(self, x_drone: float, gear_height: float, R: np.ndarray, A: np.ndarray):
+        """A: drone attitude matrix; the camera mount offset rotates with the drone about the gear origin."""
+        mount = np.array([self.rig.cam_ahead_m, 0.0, self.rig.cam_height_above_gear_m])
+        centre = np.array([x_drone, 0.0, gear_height]) + A @ mount
         half = R[:, 0] * self.rig.baseline_m / 2           # camera x axis = right
         return centre - half, centre + half, centre        # left, right, projector
 
@@ -193,7 +185,7 @@ class StereoRenderer:
     def render(self, terrain: Terrain, x_drone: float, gear_height: float, roll: float = 0.0, pitch: float = 0.0):
         """Return dict: left, right (uint8 HxW), depth_left (m, OpenCV z), disparity_left (px), K, baseline."""
         R = self.rig.rotation(roll, pitch)
-        left_o, right_o, proj_o = self.camera_origins(x_drone, gear_height, R)
+        left_o, right_o, proj_o = self.camera_origins(x_drone, gear_height, R, attitude_matrix(roll, pitch))
         dirs = self.rays_cam @ R.T
         out = {}
         for name, o in (("left", left_o), ("right", right_o)):
