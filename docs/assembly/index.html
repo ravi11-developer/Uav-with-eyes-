@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pushpak Vimaan Build Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: workbench. A sticky 3D model of the drone on the left, the step sheet on the right;
+   stacks to model-over-steps on phones. Hash routes pick the guide. */
+:root {
+  --bg: #e9edf1;          /* bench grey, slightly blue */
+  --panel: #f8fafb;
+  --ink: #0d2a40;         /* navy: drawings, headings */
+  --ink-2: #4a5d6e;
+  --line: #c6d1db;
+  --accent: #e2571c;      /* signal orange: the part you handle in this step */
+  --accent-ink: #ffffff;
+  --pcb: #1f7a4d;         /* board green for pin/port tags */
+  --warn-bg: #fff3e8;
+  --warn-ink: #8a3200;
+  --viewport: #dfe5eb;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1820; --panel: #15212b; --ink: #e3ecf3; --ink-2: #9db0c0; --line: #2a3a48;
+    --accent: #ff7a3d; --accent-ink: #1a0d05; --pcb: #4fc28a; --warn-bg: #2d1c10; --warn-ink: #ffb98f;
+    --viewport: #1a2833; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1820; --panel: #15212b; --ink: #e3ecf3; --ink-2: #9db0c0; --line: #2a3a48;
+  --accent: #ff7a3d; --accent-ink: #1a0d05; --pcb: #4fc28a; --warn-bg: #2d1c10; --warn-ink: #ffb98f;
+  --viewport: #1a2833; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: .01em; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: .92em; }
+
+header.top {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px;
+  padding-block: 18px 12px; border-bottom: 1px solid var(--line); margin-bottom: 16px;
+}
+header.top h1 { font-size: 26px; font-weight: 700; }
+header.top .sub { color: var(--ink-2); font-size: 14px; }
+nav.guides { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 6px; }
+nav.guides a {
+  text-decoration: none; font-family: var(--font-display); font-weight: 600; font-size: 15px;
+  padding: 5px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel);
+}
+nav.guides a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* overview */
+.overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px;
+  display: flex; flex-direction: column; gap: 8px; text-decoration: none; min-width: 0;
+}
+.card:hover { border-color: var(--ink-2); }
+.card .k { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); letter-spacing: .06em; text-transform: uppercase; }
+.card h2 { font-size: 21px; }
+.card p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.lead { max-width: 70ch; margin: 0 0 18px; color: var(--ink-2); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 18px 0 0; }
+.fact { border-left: 3px solid var(--ink); padding: 4px 10px; }
+.fact b { display: block; font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }
+.fact span { color: var(--ink-2); font-size: 13px; }
+
+/* guide */
+.guide { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.stage {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: var(--viewport); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  aspect-ratio: 4 / 3; max-width: 100%;
+}
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.stage .hint {
+  position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--ink-2);
+  background: color-mix(in srgb, var(--viewport) 80%, transparent); padding: 2px 6px; border-radius: 3px;
+}
+.stage .legend { position: absolute; right: 10px; top: 8px; display: flex; gap: 10px; font-size: 12px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.stage .nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--ink-2); }
+
+.steps { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.step {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px;
+  cursor: pointer; min-width: 0;
+}
+.step[aria-current="step"] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.step header { display: flex; gap: 10px; align-items: baseline; }
+.step .n {
+  font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); min-width: 2.4em; font-variant-numeric: tabular-nums;
+}
+.step[aria-current="step"] .n { color: var(--accent); font-weight: 500; }
+.step h3 { font-size: 18px; font-weight: 600; }
+.step .body { margin-top: 8px; display: none; }
+.step[aria-current="step"] .body { display: block; }
+.step ol, .step ul { margin: 6px 0; padding-left: 20px; }
+.step li { margin: 3px 0; }
+.parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.part {
+  font-size: 12.5px; border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; background: var(--bg);
+}
+.part b { font-family: var(--font-mono); font-weight: 500; color: var(--accent); margin-right: 4px; }
+.port { font-family: var(--font-mono); font-size: 12.5px; color: var(--pcb); white-space: nowrap; }
+.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 4px; padding: 7px 10px; margin-top: 8px; font-size: 14px; }
+.check { margin-top: 8px; font-size: 14px; }
+.check::before { content: "Check  "; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--pcb); }
+.navbtns { display: flex; gap: 8px; justify-content: space-between; }
+button {
+  font: 600 15px var(--font-display); padding: 8px 16px; border-radius: 4px; border: 1px solid var(--ink);
+  background: var(--panel); color: var(--ink); cursor: pointer;
+}
+button.primary { background: var(--ink); color: var(--bg); }
+button:disabled { opacity: .4; cursor: default; }
+
+/* wiring */
+.wiring { display: flex; flex-direction: column; gap: 18px; }
+.svgbox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+.svgbox svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.tablebox { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-size: 15px; font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+.w-label { font: 500 11px var(--font-mono); fill: var(--ink-2); }
+.w-title { font: 600 14px var(--font-display); fill: var(--ink); }
+.w-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.4; }
+.w-pin { font: 500 11px var(--font-mono); fill: var(--pcb); }
+
+@media (max-width: 860px) {
+  .guide { grid-template-columns: minmax(0, 1fr); }
+  .stage { position: relative; top: 0; aspect-ratio: 4 / 3; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Pushpak Vimaan Build Guide</h1>
+  <span class="sub">EC4.402 Project 3 · terrain-clearance quad · parts from the final component list · sizes in mm</span>
+  <nav class="guides" id="nav" aria-label="Guides"></nav>
+</header>
+<main id="main"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+/* ------------------------------------------------------------------ data */
+const GUIDES = [
+  { id: "frame", title: "Frame and landing gear", k: "Guide 1", blurb: "Solder the power board, bolt the 450 frame together, fit the 12 cm printed landing gear.", steps: [
+    { t: "Lay out the frame kit", show: ["bottom"], focus: ["bottom"], parts: [["1", "450 frame bottom plate (power board)"], ["1", "top plate"], ["4", "arms (2 red = front)"], ["16", "M3 frame screws"]],
+      do: ["Bottom plate with the solder pads facing up. Front = the side where the red arms will go.", "Sort the screws: M3 × 8 for the arms, M3 × 25 for the landing gear."],
+      check: "No cracks around the arm holes; the board pads are clean and bright." },
+    { t: "Solder the power board", show: ["bottom", "leads"], focus: ["leads"], parts: [["1", "power-module XT60 lead"], ["4", "ESC power leads"], ["1", "UBEC input lead"]],
+      do: ["Tin each pad and each wire first (60/40 solder, iron ~350 °C).", "Red to +, black to −. One ESC pair per corner pad set.", "Add a short 2-wire lead for the UBEC input on a free pad pair."],
+      warn: "Before anything else touches it: multimeter on continuity between + and −. No beep, or find the bridge.",
+      check: "Tug every wire. No dull or balled joints." },
+    { t: "Fit the four arms", show: ["bottom", "leads", "arms"], focus: ["arms"], parts: [["4", "arms"], ["8", "M3 × 8 screws"]],
+      do: ["Red arms at the front-left and front-right.", "Screws through the bottom plate into the arms. Blue thread-lock, snug, then a quarter turn more."],
+      check: "Arms don't twist when you push a tip sideways." },
+    { t: "Close with the top plate", show: ["bottom", "leads", "arms", "top"], focus: ["top"], parts: [["1", "top plate"], ["8", "M3 × 8 screws"]],
+      do: ["Route the ESC power leads out between the plates towards each arm before closing.", "Same screw routine as the bottom."],
+      check: "Frame sits flat on the bench; nothing pinched between plates." },
+    { t: "Print and fit the tall landing gear", show: ["bottom", "leads", "arms", "top", "gear"], focus: ["gear"], parts: [["2", "printed landing gear, 120 mm, rounded skids (PLA)"], ["4", "M3 × 25 screws + nuts"]],
+      do: ["Print in PLA, 4 walls, 30 % infill, skids flat on the bed.", "Bolt under the bottom plate with M3 × 25. Skids run front-to-back."],
+      warn: "The 120 mm height is part of the vision geometry (camera 12 cm above the gear bottom). Don't swap in shorter gear.",
+      check: "Set the frame on a flat table: all four skid ends touch; gear bottom to bottom plate = 120 mm." }
+  ]},
+  { id: "propulsion", title: "Motors, ESCs and props", k: "Guide 2", blurb: "2212 1000 KV motors, 30 A ESCs, the PX4 quad-X order and spin directions.", steps: [
+    { t: "Mount the motors", show: ["frame", "motors"], focus: ["motors"], parts: [["4", "2212 1000 KV motors"], ["16", "M3 motor screws (kit)"]],
+      do: ["Four screws per motor through the arm mount. Wires point inwards along the arm.", "Spin each bell by hand: smooth, no scraping."],
+      warn: "A screw that is too long touches the windings and shorts the motor. Check the length before tightening.",
+      check: "Bells spin freely; screws have thread-lock." },
+    { t: "Learn the PX4 quad-X order", show: ["frame", "motors", "spin"], focus: ["spin"], parts: [],
+      do: ["<b>M1</b> front right, <b>CCW</b> → <span class='port'>MAIN OUT 1</span>", "<b>M2</b> rear left, <b>CCW</b> → <span class='port'>MAIN OUT 2</span>", "<b>M3</b> front left, <b>CW</b> → <span class='port'>MAIN OUT 3</span>", "<b>M4</b> rear right, <b>CW</b> → <span class='port'>MAIN OUT 4</span>"],
+      check: "Write the motor number on each arm with a marker." },
+    { t: "Fit the 30 A ESCs", show: ["frame", "motors", "escs"], focus: ["escs"], parts: [["4", "30 A ESCs"], ["8", "zip ties"]],
+      do: ["Zip-tie each ESC under its arm, heat-shrink side up.", "Motor wires to the ESC bullets in any order (direction is fixed later).", "Run the signal lead to the centre and label it with the motor number."],
+      warn: "Pull the red (BEC) wire out of every ESC signal plug and insulate it. The Pixhawk has its own power module; four BECs in parallel fight.",
+      check: "Every plug has only signal and ground left." },
+    { t: "Fix the spin direction (props off)", show: ["frame", "motors", "escs", "spin"], focus: ["motors"], parts: [],
+      do: ["After the flight controller is wired (Guide 3), run QGC → Motors test, one motor at a time.", "Wrong direction: swap any two of the three motor wires."],
+      warn: "Props stay in the bag until the tethered hover test (test plan T3).",
+      check: "M1 and M2 counter-clockwise, M3 and M4 clockwise, seen from above." },
+    { t: "Props, only for flight tests", show: ["frame", "motors", "escs", "props"], focus: ["props"], parts: [["2", "10 × 4.5 CW props"], ["2", "10 × 4.5 CCW props"]],
+      do: ["CCW props on M1 and M2, CW props on M3 and M4. The leading edge (thick, rounded) goes in the spin direction.", "Tighten the prop nuts with a tool, not by hand."],
+      check: "Any chipped prop goes in the spares bin (8–12 spares)." }
+  ]},
+  { id: "flight-controller", title: "Flight controller and radio", k: "Guide 3", blurb: "Pixhawk 2.4.8, power module, FS-iA6B receiver, buzzer, safety switch and the MTF-01 flow sensor.", steps: [
+    { t: "Mount the Pixhawk", show: ["frame", "motors", "escs", "pixhawk"], focus: ["pixhawk"], parts: [["1", "Pixhawk 2.4.8"], ["1", "anti-vibration foam / damper plate"]],
+      do: ["Centre of the top plate on the foam pads, <b>arrow pointing forward</b> (towards the red arms).", "Leave the USB port reachable for QGC."],
+      check: "Board can't slide; foam not compressed flat." },
+    { t: "ESC signals to MAIN OUT", show: ["frame", "motors", "escs", "pixhawk", "sig"], focus: ["sig"], parts: [],
+      do: ["Motor n → <span class='port'>MAIN OUT n</span> (1–4).", "Signal (white/yellow) on the top row <span class='port'>S</span>, ground (black/brown) on the bottom row."],
+      check: "Matches the numbers you wrote on the arms." },
+    { t: "Power module and battery", show: ["frame", "motors", "escs", "pixhawk", "sig", "pm", "battery"], focus: ["pm", "battery"], parts: [["1", "power module (Pixhawk kit)"], ["1", "3S 3300 mAh 25C LiPo"], ["1", "battery strap"]],
+      do: ["Battery XT60 → power module → power-board XT60.", "Power-module 6-pin cable → <span class='port'>POWER</span>.", "Strap the battery under the bottom plate, centred between the skids."],
+      warn: "Don't plug the battery in yet. First power-up only after the checks in Guide 4.",
+      check: "Lift the frame by its centre: it hangs level (CG at the centre)." },
+    { t: "Receiver and switches", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx"], focus: ["rx"], parts: [["1", "FlySky FS-iA6B receiver"], ["1", "3-wire servo lead"]],
+      do: ["Receiver on the top plate, antennas at 90° to each other.", "Receiver <span class='port'>CH1/PPM</span> → Pixhawk <span class='port'>RC IN</span>.", "FS-i6X: System → RX setup → Output mode → <b>PPM</b>. Aux channels: CH5 = SwA (kill), CH6 = SwC (mode)."],
+      check: "QGC radio calibration sees all 6 channels move." },
+    { t: "Buzzer and safety switch", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx", "buzzer"], focus: ["buzzer"], parts: [["1", "buzzer (kit)"], ["1", "safety switch (kit)"]],
+      do: ["Buzzer → <span class='port'>BUZZER</span>, safety switch → <span class='port'>SWITCH</span>.", "Stick both to the top plate with foam tape."],
+      check: "Power-up tune plays (USB power is enough)." },
+    { t: "MicoAir MTF-01 flow sensor", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx", "buzzer", "mtf"], focus: ["mtf"], parts: [["1", "MicoAir MTF-01"], ["1", "4-wire lead"]],
+      do: ["Under the frame, lens facing straight down, nothing in its view (not even a skid).", "MTF-01 TX → <span class='port'>TELEM1 pin 3</span>, RX → <span class='port'>pin 2</span>, 5 V → <span class='port'>pin 1</span>, GND → <span class='port'>pin 6</span>.", "Optional: route it to a Pi UART instead (wiring option B) so its ToF can never reach PX4."],
+      warn: "The MTF-01's own ToF distance is logged only, never used for control (project rule).",
+      check: "Tilt the drone by hand: flow and gyro agree in QGC (flow-vs-attitude check)." }
+  ]},
+  { id: "vision", title: "Vision and companion computer", k: "Guide 4", blurb: "Raspberry Pi 5, UBEC, CamArray HAT, the 60° stereo wedge, IR projector and the UART to the Pixhawk.", steps: [
+    { t: "Print the deck and the 60° wedge", show: ["frame", "pixhawk", "battery", "deck"], focus: ["deck"], parts: [["1", "printed deck plate (PLA)"], ["1", "printed 60° camera wedge (PLA)"], ["4", "M3 × 25 screws as posts + nuts"]],
+      do: ["Wedge STL: <code>camera_mount_arducam_ov9281_2x40mm.stl</code> (in the team's camera-mount files).", "Deck sits on four M3 × 25 posts above the Pixhawk."],
+      check: "Pixhawk USB still reachable under the deck." },
+    { t: "Pi 5 with active cooler", show: ["frame", "pixhawk", "battery", "deck", "pi"], focus: ["pi"], parts: [["1", "Raspberry Pi 5, 8 GB"], ["1", "active cooler"], ["1", "64 GB microSD (flashed, pi/setup_pi.sh run)"]],
+      do: ["Fit the cooler before the first boot.", "Pi on the deck, USB-C side towards the back."],
+      check: "Fan cable on the fan header; microSD clicked in." },
+    { t: "UBEC power for the Pi", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec"], focus: ["ubec"], parts: [["1", "UBEC 5 V 5 A"]],
+      do: ["UBEC input → the power-board lead from Guide 1.", "UBEC output → Pi <span class='port'>pin 2 (5 V)</span> and <span class='port'>pin 6 (GND)</span>; second pair on <span class='port'>pin 4</span> / <span class='port'>pin 14</span>.", "Keep the UBEC away from the Pixhawk (magnetic noise)."],
+      warn: "Measure 5.0–5.2 V with a multimeter BEFORE connecting the Pi. A wrong UBEC kills it instantly.",
+      check: "Pi boots on battery power; no undervoltage warning in <code>dmesg</code>." },
+    { t: "CamArray HAT", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat"], focus: ["hat"], parts: [["1", "Arducam CamArray HAT (B0266 kit)"], ["1", "300 mm 22-pin ribbon (kit)"], ["4", "M2.5 standoffs"]],
+      do: ["HAT on M2.5 standoffs next to the Pi.", "HAT output → Pi 5 <span class='port'>CAM1</span> with the 300 mm 22-pin ribbon."],
+      check: "Both connector latches closed; ribbon contacts face the contacts." },
+    { t: "Stereo boards on the 60° wedge", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons"], focus: ["wedge", "cams"], parts: [["2", "Arducam OV9281 boards (40 × 40 mm)"], ["2", "~300 mm 22-pin ribbons"]],
+      do: ["Wedge under the front of the frame: lenses look <b>60° below horizontal</b>, about <b>120 mm above the gear bottom</b> and <b>100 mm ahead</b> of the centre.", "Left board (as the drone sees it) → HAT port <span class='port'>A</span>, right board → port <span class='port'>B</span>. Lens centres <b>60 mm</b> apart.", "Until the board hole spacing is measured: VHB tape or glue."],
+      warn: "Route the ribbons along the frame centre line, away from the props, with a little slack.",
+      check: "<code>rpicam-hello --list-cameras</code> shows the stereo camera; both halves of the frame are live." },
+    { t: "Focus at 30 cm and lock", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons"], focus: ["cams"], parts: [["1", "printed focus target at 30 cm"]],
+      do: ["Turn each M12 lens until the target at 30 cm is sharpest (depth of field then covers ~18–84 cm, both modes).", "Lock with a dot of thread-lock or tape and draw a witness mark across lens and holder."],
+      warn: "Any focus change after calibration invalidates it. Calibrate (B2) after this step.",
+      check: "Witness marks line up after every flight." },
+    { t: "850 nm IR dot projector", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons", "ir"], focus: ["ir"], parts: [["1", "850 nm Class 1 IR dot projector"]],
+      do: ["Between the two cameras, aimed at the same patch of ground.", "Power from 5 V (Pi pin 4 / GND pin 9) or the UBEC; check its rating first."],
+      warn: "Fly with the projector on. On plain cardboard, vision without dots is 3–5× less accurate (perception report).",
+      check: "The OV9281 images (no IR-cut filter) show the dots on the floor." },
+    { t: "Pi to Pixhawk UART", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons", "ir", "uart"], focus: ["uart"], parts: [["1", "DF13 6-pin to jumper lead"]],
+      do: ["Pi <span class='port'>GPIO14 TXD (pin 8)</span> → TELEM2 <span class='port'>pin 3 RX</span>.", "Pi <span class='port'>GPIO15 RXD (pin 10)</span> ← TELEM2 <span class='port'>pin 2 TX</span>.", "Pi <span class='port'>GND (pin 14)</span> ↔ TELEM2 <span class='port'>pin 6</span>. Leave TELEM2 pin 1 (5 V) unconnected."],
+      check: "QGC MAVLink inspector shows DISTANCE_SENSOR from the Pi at ≥ 10 Hz." },
+    { t: "Optional: Sharp ground-truth sensor", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons", "ir", "uart", "sharp", "tether"], focus: ["sharp", "tether"], parts: [["1", "Sharp GP2Y0A41SK0F (4–30 cm), if the TA allows"], ["1", "tether line"]],
+      do: ["On a landing-gear leg, <b>60–80 mm above the gear bottom</b> (at 20 cm mode the frame is beyond its 30 cm range).", "Output → Pixhawk <span class='port'>ADC 6.6V</span>, logged as ground truth only.", "Tie the tether to the frame centre, under the bottom plate."],
+      check: "Run the pre-flight checklist (docs/checklists.md) before the first power-up." }
+  ]}
+];
+const WIRING = { id: "wiring", title: "Wiring diagram", k: "Reference", blurb: "Every connection on one sheet: power, Pixhawk ports, Pi header, cameras." };
+
+/* -------------------------------------------------------- 3D drone model */
+// Units: cm. Y up, +X forward, gear bottom at y = 0.
+const C = {
+  gearH: 12, plateY: 12.4, topY: 14.6, arm: 22.5, propR: 12.7,
+  cam: { x: 10, y: 12, tilt: 60, base: 6 }
+};
+let three = null;
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function buildModel(THREE) {
+  const parts = {};
+  const add = (id, obj) => { (parts[id] = parts[id] || new THREE.Group()).add(obj); return obj; };
+  const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: .1, ...extra });
+  const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const cyl = (r, h, mat, seg = 24) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);
+  const mats = {
+    pcb: M(0x1f6b45), plate: M(0x2b2f36), red: M(0xc0392b), white: M(0xe8e8e8), metal: M(0x9aa3ab, { metalness: .6, roughness: .35 }),
+    black: M(0x1b1e22), pla: M(0x5d7fa3), copper: M(0xb87333, { metalness: .5 }), battery: M(0x24476b), blue: M(0x2a6fdb),
+    prop: M(0x30343a, { transparent: true, opacity: .85 }), disc: M(0x8899aa, { transparent: true, opacity: .12, depthWrite: false })
+  };
+  const diag = Math.PI / 4;
+  // power board (bottom plate)
+  const bp = add("bottom", box(15, .16, 15, mats.pcb)); bp.position.y = C.plateY; bp.rotation.y = diag;
+  for (let i = 0; i < 4; i++) {
+    const a = diag + i * Math.PI / 2;
+    const pad = add("bottom", box(1.2, .05, 1.2, mats.copper));
+    pad.position.set(Math.cos(a) * 5.2, C.plateY + .1, Math.sin(a) * 5.2);
+    const lead = add("leads", cyl(.18, 4, i % 2 ? mats.black : mats.red, 8));
+    lead.rotation.z = Math.PI / 2; lead.rotation.y = -a; lead.position.set(Math.cos(a) * 7.5, C.plateY + .3, Math.sin(a) * 7.5);
+  }
+  const xt = add("leads", box(1.6, .8, 1.2, M(0xd9b23a))); xt.position.set(-8.5, C.plateY + .3, 0);
+  // arms (red = front, +x)
+  for (let i = 0; i < 4; i++) {
+    const a = diag + i * Math.PI / 2;
+    const front = Math.cos(a) > 0;
+    const arm = add("arms", box(C.arm - 3, 1.8, 3, front ? mats.red : mats.white));
+    arm.position.set(Math.cos(a) * (C.arm / 2 + 1.5), C.plateY + 1.1, Math.sin(a) * (C.arm / 2 + 1.5));
+    arm.rotation.y = -a;
+  }
+  const tp = add("top", box(11, .2, 11, mats.plate)); tp.position.y = C.topY - .1; tp.rotation.y = diag;
+  // landing gear
+  for (const z of [-8.5, 8.5]) {
+    const skid = add("gear", cyl(.7, 20, mats.pla, 12)); skid.rotation.z = Math.PI / 2; skid.position.set(0, .7, z);
+    for (const x of [-5, 5]) {
+      const leg = add("gear", box(1.2, C.gearH - .5, 1.2, mats.pla));
+      leg.position.set(x, C.gearH / 2 + .3, z * .85); leg.rotation.x = z > 0 ? -.12 : .12;
+    }
+  }
+  // motors, ESCs, props, spin arrows
+  const spinCCW = [true, true, false, false]; // M1 FR, M2 RL, M3 FL, M4 RR
+  const motorPos = [[1, 1], [-1, -1], [1, -1], [-1, 1]]; // [x sign, z sign]; +z = right
+  motorPos.forEach(([sx, sz], i) => {
+    const x = sx * C.arm * Math.SQRT1_2, z = sz * C.arm * Math.SQRT1_2, y = C.plateY + 2;
+    const can = add("motors", cyl(1.4, 2.6, mats.metal)); can.position.set(x, y + 1.3, z);
+    const bell = add("motors", cyl(1.45, .8, mats.black)); bell.position.set(x, y + 2.9, z);
+    const esc = add("escs", box(4.5, .9, 2.4, mats.blue)); esc.position.set(x * .5, C.plateY + -.1, z * .5); esc.rotation.y = -Math.atan2(z, x);
+    const disc = add("props", cyl(C.propR, .05, mats.disc, 48)); disc.position.set(x, y + 3.6, z);
+    const blade = add("props", box(C.propR * 2, .15, 1.6, mats.prop)); blade.position.set(x, y + 3.6, z); blade.rotation.y = i * .7;
+    const sig = add("sig", cyl(.08, Math.hypot(x, z) * .5, M(0xe0c040), 6));
+    sig.rotation.z = Math.PI / 2; sig.rotation.y = -Math.atan2(z, x); sig.position.set(x * .25, C.topY + .35, z * .25);
+    // spin arrow ring + label sprite
+    const ring = add("spin", new THREE.Mesh(new THREE.TorusGeometry(4, .18, 6, 32, Math.PI * 1.5), M(spinCCW[i] ? 0xe2571c : 0x2a6fdb)));
+    ring.rotation.x = Math.PI / 2; ring.position.set(x, y + 4.4, z); if (!spinCCW[i]) ring.scale.x = -1;
+    const label = textSprite(THREE, `M${i + 1} ${spinCCW[i] ? "CCW" : "CW"}`); label.position.set(x, y + 7, z); add("spin", label);
+  });
+  // Pixhawk 2.4.8 (81.5 x 15.5 x 50 mm) with forward arrow
+  const px = add("pixhawk", box(8.15, 1.55, 5, M(0xd8dde2))); px.position.set(0, C.topY + .95, 0);
+  const arrow = add("pixhawk", new THREE.Mesh(new THREE.ConeGeometry(.9, 2, 3), mats.red)); arrow.rotation.z = -Math.PI / 2; arrow.position.set(2.5, C.topY + 1.8, 0);
+  // power module, battery, receiver, buzzer, MTF-01
+  const pm = add("pm", box(2.5, 1, 2.1, M(0x2e3640))); pm.position.set(-6.8, C.plateY - .6, 0);
+  const bat = add("battery", box(13.5, 2.5, 4.2, mats.battery)); bat.position.set(0, C.plateY - 1.5, 0);
+  const strap = add("battery", box(.6, 2.7, 4.4, M(0xc62828))); strap.position.set(0, C.plateY - 1.45, 0);
+  const rx = add("rx", box(4.7, 1.5, 2.6, mats.black)); rx.position.set(-4.4, C.topY + .75, 3.2);
+  for (const s of [-1, 1]) { const ant = add("rx", cyl(.06, 5, mats.white, 6)); ant.position.set(-6.5, C.topY + 2, 3.2 + s * .6); ant.rotation.z = s * .9; }
+  const buz = add("buzzer", cyl(.6, .8, mats.black)); buz.position.set(-4.2, C.topY + .4, -3.5);
+  const sw = add("buzzer", box(.9, .8, .9, mats.red)); sw.position.set(-2.8, C.topY + .4, -3.6);
+  const mtf = add("mtf", box(2.5, .85, 1.06, mats.black)); mtf.position.set(-5.5, C.plateY - 3.4, 0);
+  const lens = add("mtf", cyl(.35, .2, mats.metal)); lens.position.set(-5.5, C.plateY - 3.9, 0);
+  // deck + Pi 5 + cooler + HAT + UBEC
+  const deck = add("deck", box(12, .3, 9, mats.pla)); deck.position.set(-1, C.topY + 3.2, 0);
+  for (const [dx, dz] of [[-5, -3.8], [-5, 3.8], [3, -3.8], [3, 3.8]]) { const p = add("deck", cyl(.15, 2.6, mats.metal, 8)); p.position.set(dx, C.topY + 1.8, dz); }
+  const pi = add("pi", box(8.5, .15, 5.6, mats.pcb)); pi.position.set(-1.5, C.topY + 3.5, -1.4);
+  const fan = add("pi", box(4, 1.2, 4, mats.black)); fan.position.set(-1.5, C.topY + 4.2, -1.4);
+  const hat = add("hat", box(6.5, .15, 5.5, M(0x16613d))); hat.position.set(1.6, C.topY + 3.5, 3.1);
+  const ubec = add("ubec", box(5, 1, 2.2, M(0x27313b))); ubec.position.set(-5.5, C.plateY + 1, -5.5);
+  // camera wedge, two OV9281 boards at 60 deg, IR projector, ribbons
+  const tilt = THREE.MathUtils.degToRad(C.cam.tilt);
+  const wedge = add("wedge", box(2.5, 3.5, 11, mats.pla)); wedge.position.set(C.cam.x - 1.2, C.cam.y + .5, 0); wedge.rotation.z = -(Math.PI / 2 - tilt);
+  for (const z of [-C.cam.base / 2, C.cam.base / 2]) {
+    const g = new THREE.Group();
+    const board = box(.16, 4, 4, mats.pcb); g.add(board);
+    const holder = box(1.2, 1.6, 1.6, mats.black); holder.position.x = .7; g.add(holder);
+    const l = cyl(.7, 1.56, mats.black); l.rotation.z = Math.PI / 2; l.position.x = 1.6; g.add(l);
+    g.position.set(C.cam.x, C.cam.y, z); g.rotation.z = -tilt; add("cams", g);
+  }
+  // cylinder axis (local y) along the camera view line: rotate by 90 - tilt about z
+  const ir = add("ir", cyl(.6, 1.6, M(0x5a1e1e))); ir.rotation.z = Math.PI / 2 - tilt; ir.position.set(C.cam.x + .3, C.cam.y + .2, 0);
+  for (const z of [-C.cam.base / 2, C.cam.base / 2]) {
+    const rb = add("ribbons", box(9, .05, 1.6, M(0xd9c48a))); rb.position.set(5.2, C.topY + 2.2, z * .6); rb.rotation.z = .5;
+  }
+  const uartW = add("uart", cyl(.08, 5, M(0x7d3cb5), 6)); uartW.position.set(-.5, C.topY + 2.2, -1.5); uartW.rotation.x = .3;
+  const sharp = add("sharp", box(1.3, 4.4, 1.35, mats.black)); sharp.position.set(5, 7, 8.6);
+  const teth = add("tether", cyl(.1, 6, M(0xf2c14e), 6)); teth.position.set(0, C.plateY - 6, 0);
+  // the "frame" alias = everything from guide 1
+  parts.frame = ["bottom", "leads", "arms", "top", "gear"];
+  return parts;
+}
+
+function textSprite(THREE, text) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 64;
+  const g = c.getContext("2d"); g.font = "600 34px 'IBM Plex Mono', monospace"; g.fillStyle = "rgba(13,42,64,.88)";
+  g.fillRect(0, 0, 256, 64); g.fillStyle = "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 128, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(6, 1.5, 1); return s;
+}
+
+function initThree(container) {
+  if (!window.THREE) return null;
+  const THREE = window.THREE;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  container.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 4 / 3, .5, 400);
+  camera.position.set(58, 44, 66);
+  const controls = THREE.OrbitControls ? new THREE.OrbitControls(camera, renderer.domElement) : null;
+  if (controls) { controls.target.set(0, 11, 0); controls.enableDamping = true; controls.minDistance = 18; controls.maxDistance = 140; }
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, .9));
+  const sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(30, 60, 20); scene.add(sun);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .06 }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const parts = buildModel(THREE);
+  const groups = {};
+  for (const [id, g] of Object.entries(parts)) {
+    if (Array.isArray(g)) continue;
+    g.userData.home = g.position.clone();
+    g.traverse(o => { if (o.isMesh || o.isSprite) { o.userData.baseMat = o.material; } });
+    scene.add(g); groups[id] = g;
+  }
+  const hl = new THREE.MeshStandardMaterial({ color: 0xe2571c, emissive: 0x6a1f00, roughness: .5 });
+  const state = { show: new Set(), focus: new Set(), t0: 0 };
+  function expand(list) { return list.flatMap(id => Array.isArray(parts[id]) ? parts[id] : [id]); }
+  function setStep(show, focus) {
+    state.show = new Set(expand(show)); state.focus = new Set(expand(focus)); state.t0 = performance.now();
+    for (const [id, g] of Object.entries(groups)) {
+      g.visible = state.show.has(id);
+      const f = state.focus.has(id);
+      g.traverse(o => { if (o.isMesh && !o.material.transparent) o.material = f ? hl : o.userData.baseMat; });
+    }
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize() {
+    const r = container.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(container); resize();
+  (function loop(now) {
+    const k = reduce ? 1 : Math.min(1, (now - state.t0) / 700);
+    const ease = 1 - Math.pow(1 - k, 3);
+    for (const [id, g] of Object.entries(groups)) {
+      // focused parts drop in from 8 cm above their place
+      g.position.y = g.userData.home.y + (state.focus.has(id) ? (1 - ease) * 8 : 0);
+    }
+    if (controls) controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  })(performance.now());
+  return { setStep };
+}
+
+/* ------------------------------------------------------------------ views */
+const main = document.getElementById("main");
+const nav = document.getElementById("nav");
+const ALL = [{ id: "overview", title: "Overview" }, ...GUIDES, WIRING];
+nav.innerHTML = ALL.map(g => `<a href="#${g.id}" data-id="${g.id}">${g.id === "overview" ? "Overview" : g.title}</a>`).join("");
+
+function overview() {
+  main.innerHTML = `
+    <p class="lead">Four step-by-step guides take the drone from a bag of parts to a flight-ready vehicle, in the order of the hardware week
+    (frame on day 1, electronics on day 2, vision on day 4). Every step shows the part you are handling in orange on the 3D model; drag to rotate,
+    scroll or pinch to zoom. The wiring sheet collects every connection on one page.</p>
+    <div class="overview">${[...GUIDES, WIRING].map(g => `
+      <a class="card" href="#${g.id}"><span class="k">${g.k}${g.steps ? ` · ${g.steps.length} steps` : ""}</span><h2>${g.title}</h2><p>${g.blurb}</p></a>`).join("")}
+    </div>
+    <div class="facts">
+      <div class="fact"><b>120 mm</b><span>landing gear: camera sits 12 cm above the gear bottom</span></div>
+      <div class="fact"><b>60°</b><span>camera tilt below horizontal, 100 mm ahead of centre</span></div>
+      <div class="fact"><b>60 mm</b><span>stereo baseline between lens centres</span></div>
+      <div class="fact"><b>30 cm</b><span>M12 focus distance, then lock</span></div>
+      <div class="fact"><b>20 → 15 → 10 cm</b><span>clearance test order</span></div>
+    </div>`;
+}
+
+function guideView(g) {
+  let cur = 0;
+  main.innerHTML = `
+    <div class="guide">
+      <div class="stage" id="stage"><div class="legend"><span><i style="background:var(--accent)"></i>this step</span></div>
+        <span class="hint">Drag to rotate · scroll to zoom</span></div>
+      <div class="steps" id="steps">
+        ${g.steps.map((s, i) => `
+          <section class="step" data-i="${i}" tabindex="0" aria-label="Step ${i + 1}: ${s.t.replace(/"/g, "")}">
+            <header><span class="n">${String(i + 1).padStart(2, "0")}/${String(g.steps.length).padStart(2, "0")}</span><h3>${s.t}</h3></header>
+            <div class="body">
+              ${s.parts.length ? `<div class="parts">${s.parts.map(([q, p]) => `<span class="part"><b>${q}×</b>${p}</span>`).join("")}</div>` : ""}
+              <ol>${s.do.map(d => `<li>${d}</li>`).join("")}</ol>
+              ${s.warn ? `<div class="warn">${s.warn}</div>` : ""}
+              ${s.check ? `<div class="check">${s.check}</div>` : ""}
+            </div>
+          </section>`).join("")}
+        <div class="navbtns"><button id="prev">Previous step</button><button id="next" class="primary">Next step</button></div>
+      </div>
+    </div>`;
+  const stage = document.getElementById("stage");
+  let view = null;
+  try { view = initThree(stage); } catch (e) { view = null; }
+  if (!view) stage.insertAdjacentHTML("beforeend", `<div class="nogl">3D view unavailable in this browser. The steps on the right are complete on their own.</div>`);
+  const stepEls = [...document.querySelectorAll(".step")];
+  function go(i) {
+    cur = Math.max(0, Math.min(g.steps.length - 1, i));
+    stepEls.forEach((el, j) => j === cur ? el.setAttribute("aria-current", "step") : el.removeAttribute("aria-current"));
+    if (view) view.setStep(g.steps[cur].show, g.steps[cur].focus);
+    document.getElementById("prev").disabled = cur === 0;
+    document.getElementById("next").disabled = cur === g.steps.length - 1;
+  }
+  stepEls.forEach((el, i) => { el.addEventListener("click", () => go(i)); el.addEventListener("keydown", e => { if (e.key === "Enter") go(i); }); });
+  document.getElementById("prev").onclick = () => { go(cur - 1); stepEls[cur].scrollIntoView({ block: "nearest" }); };
+  document.getElementById("next").onclick = () => { go(cur + 1); stepEls[cur].scrollIntoView({ block: "nearest" }); };
+  go(0);
+}
+
+function wiringView() {
+  const conn = [
+    ["3S LiPo (XT60)", "power module in", "XT60", "Power module ships with the Pixhawk 2.4.8 kit"],
+    ["Power module out", "power board pads", "XT60 → pads, 12–14 AWG", "Feeds the 4 ESCs and the UBEC"],
+    ["Power module 6-pin", "Pixhawk POWER", "1-2 VCC 5.3 V · 3 current · 4 voltage · 5-6 GND", "BAT_N_CELLS 3"],
+    ["Power board", "UBEC 5 V 5 A in", "18–20 AWG", "Away from the Pixhawk"],
+    ["UBEC out", "Pi 5 pin 2 (5 V) + pin 6 (GND)", "second pair pin 4 / pin 14", "Measure 5.0–5.2 V first"],
+    ["ESC 1–4 signal", "Pixhawk MAIN OUT 1–4", "signal top row, ground bottom", "Red BEC wire removed"],
+    ["FS-iA6B CH1/PPM", "Pixhawk RC IN", "3-wire servo lead", "TX output mode: PPM; CH5 SwA kill, CH6 SwC mode"],
+    ["MTF-01", "Pixhawk TELEM1", "5 V→1 · RX←2 TX · TX→3 RX · GND 6", "MAV_0_CONFIG 101, 115200; ToF logged only"],
+    ["Pi GPIO14 TXD (pin 8)", "Pixhawk TELEM2 pin 3 (RX)", "crossed TX/RX", "MAV_1_CONFIG 102, 921600, Onboard"],
+    ["Pi GPIO15 RXD (pin 10)", "Pixhawk TELEM2 pin 2 (TX)", "", "TELEM2 pin 1 (5 V) unconnected"],
+    ["Pi GND (pin 14)", "Pixhawk TELEM2 pin 6", "", "Single ground path"],
+    ["OV9281 left", "CamArray HAT port A", "22→22-pin ribbon, ~300 mm", "Left as seen by the drone"],
+    ["OV9281 right", "CamArray HAT port B", "22→22-pin ribbon, ~300 mm", ""],
+    ["CamArray HAT out", "Pi 5 CAM1", "22→22-pin, 300 mm (kit)", "dtoverlay=arducam-pivariety"],
+    ["850 nm IR projector", "5 V + GND (Pi pin 4 / 9 or UBEC)", "2-wire", "Check its rating"],
+    ["Sharp GP2Y0A41 (optional)", "Pixhawk ADC 6.6V", "5 V, GND, analog out", "Ground truth only"]
+  ];
+  const ink = "var(--ink)", acc = "var(--accent)", pcb = "var(--pcb)";
+  const wire = (d, c, dash) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.2" ${dash ? 'stroke-dasharray="6 4"' : ""}/>`;
+  const boxEl = (x, y, w, h, t, sub) => `<rect class="w-box" x="${x}" y="${y}" width="${w}" height="${h}" rx="5"/><text class="w-title" x="${x + 10}" y="${y + 20}">${t}</text>${sub ? `<text class="w-label" x="${x + 10}" y="${y + 37}">${sub}</text>` : ""}`;
+  const pin = (x, y, t, anchor = "start") => `<text class="w-pin" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
+  main.innerHTML = `
+    <div class="wiring">
+      <p class="lead">One sheet, every connection. Power runs left to right; the Pixhawk sits in the middle with its ports on its edges; the vision chain is on the right.
+      Thick orange = battery voltage (11.1–12.6 V), navy = 5 V logic and signal, dashed = optional. Pin numbers count from the connector's pin 1.</p>
+      <div class="svgbox"><svg viewBox="0 0 1170 600" role="img" aria-label="Wiring diagram of the drone">
+        ${boxEl(20, 30, 190, 56, "3S LiPo 3300 mAh", "11.1 V · XT60")}
+        ${boxEl(20, 140, 190, 56, "Power module", "XT60 in/out · 6-pin")}
+        ${boxEl(20, 250, 190, 70, "Power board", "450 bottom plate")}
+        ${boxEl(20, 400, 190, 56, "UBEC 5 V 5 A", "in: pads · out: 5 V")}
+        ${boxEl(250, 250, 170, 70, "4 × 30 A ESC", "→ 2212 1000 KV")}
+        ${boxEl(250, 480, 170, 56, "Sharp GP2Y0A41", "optional")}
+        ${boxEl(470, 110, 220, 320, "Pixhawk 2.4.8", "PX4 v1.14")}
+        ${boxEl(470, 480, 220, 56, "FS-iA6B receiver", "PPM out on CH1")}
+        ${boxEl(760, 40, 190, 56, "MicoAir MTF-01", "flow · ToF logged")}
+        ${boxEl(760, 220, 190, 110, "Raspberry Pi 5", "8 GB · UART0")}
+        ${boxEl(990, 60, 160, 56, "OV9281 L / R", "60 mm · 60° tilt")}
+        ${boxEl(990, 220, 160, 70, "CamArray HAT", "Arducam B0266")}
+        ${boxEl(990, 400, 160, 56, "IR projector", "850 nm · 5 V")}
+        ${wire("M115 86 V140", acc)} ${pin(122, 117, "XT60")}
+        ${wire("M115 196 V250", acc)} ${pin(122, 227, "XT60")}
+        ${wire("M115 320 V400", acc)} ${pin(122, 364, "18 AWG")}
+        ${wire("M210 285 H250", acc)} ${pin(216, 278, "×4")}
+        ${wire("M210 168 H470", ink)} ${pin(476, 172, "POWER")}
+        ${wire("M420 285 H470", ink)} ${pin(476, 289, "MAIN OUT 1–4")}
+        ${wire("M580 480 V430", ink)} ${pin(588, 422, "RC IN")} ${pin(588, 462, "PPM")}
+        ${wire("M690 150 H725 V68 H760", ink)} ${pin(684, 154, "TELEM1", "end")}
+        ${wire("M690 260 H760", ink)} ${pin(684, 264, "TELEM2", "end")} ${pin(700, 252, "2·3·6")}
+        ${wire("M470 400 H335 V480", ink, true)} ${pin(476, 404, "ADC 6.6V")}
+        ${wire("M210 428 H230 V575 H745 V330", ink)} ${pin(560, 568, "5 V → Pi pin 2/4 · GND pin 6/14")}
+        ${wire("M950 255 H990", ink)} ${pin(956, 248, "CAM1")}
+        ${wire("M1070 220 V116", ink)} ${pin(1078, 172, "A / B")}
+        ${wire("M950 300 H970 V428 H990", ink)} ${pin(978, 360, "5 V")}
+      </svg></div>
+      <div class="tablebox"><table>
+        <thead><tr><th>From</th><th>To</th><th>Pins / cable</th><th>Notes</th></tr></thead>
+        <tbody>${conn.map(r => `<tr>${r.map((c, i) => `<td${i === 2 ? ' class="mono"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div>
+      <p class="lead">Pixhawk TELEM (DF13 6-pin): <span class="port">1 VCC 5 V · 2 TX out · 3 RX in · 4 CTS · 5 RTS · 6 GND</span>, 3.3 V logic. Full text version: <code>docs/wiring.md</code>.</p>
+    </div>`;
+}
+
+function route() {
+  const id = (location.hash || "#overview").slice(1);
+  const g = GUIDES.find(x => x.id === id);
+  nav.querySelectorAll("a").forEach(a => a.dataset.id === (g ? g.id : id === "wiring" ? "wiring" : "overview") ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (g) guideView(g); else if (id === "wiring") wiringView(); else overview();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
