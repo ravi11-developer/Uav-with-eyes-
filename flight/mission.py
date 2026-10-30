@@ -1,0 +1,150 @@
+"""A4: mission state machine + failsafes.
+
+TAKEOFF -> CLIMB -> FOLLOW -> END -> LAND -> DONE  (ABORT on RC override / link loss)
+
+Failsafes:
+- vision lost (no valid estimate for vision_timeout_s): hover (zero velocity);
+  if still lost after 4x the timeout, land.
+- below failsafe floor: handled by the controller (stop + climb at max rate).
+- MAVLink link lost: PX4 itself (COM_OF_LOSS_T / NAV_RCL_ACT, see px4/params).
+- RC override (pilot leaves OFFBOARD): mission stops sending and ends as ABORT.
+
+The vehicle object is anything with the Vehicle interface below: flight/bridge.py
+(real PX4 / SITL over MAVLink) or sitl/sim_vehicle.py (fast Python model for tests).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from clearance_sources.base import ClearanceEstimate, ClearanceSource
+
+from .controller import ClearanceController
+
+
+class Vehicle(Protocol):
+    def time(self) -> float: ...
+    def attitude_rpy(self) -> tuple[float, float, float]: ...
+    def position_ned(self) -> tuple[float, float, float]: ...
+    def armed(self) -> bool: ...
+    def in_offboard(self) -> bool: ...
+    def arm(self) -> None: ...
+    def start_offboard(self) -> None: ...
+    def send_velocity_ned(self, vx: float, vy: float, vz: float) -> None: ...
+    def send_distance_sensor(self, est: ClearanceEstimate) -> None: ...
+    def land(self) -> None: ...
+    def step(self) -> None: ...          # wait one control period (real time or sim time)
+
+
+@dataclass
+class LogRow:
+    t: float
+    state: str
+    phase: str
+    x: float
+    z: float
+    clearance_m: float
+    valid: bool
+    target_m: float
+    vx: float
+    vz: float
+
+
+@dataclass
+class Mission:
+    cfg: dict
+    vehicle: Vehicle
+    source: ClearanceSource
+    course_end_x: float = 6.2
+    takeoff_clearance_m: float = 0.04       # lift-off detected above this
+    max_time_s: float = 300.0
+    pilot_starts: bool = False              # real drone: pilot arms + flips to OFFBOARD on the RC
+    state: str = "TAKEOFF"
+    log: list[LogRow] = field(default_factory=list)
+    events: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        self.ctrl = ClearanceController(self.cfg)
+        self.dt = 1.0 / self.cfg["rate_hz"]
+        self.timeout = self.cfg["vision_timeout_s"]
+        self._last_valid_t = None
+        self._t0 = None
+
+    def _event(self, t, msg):
+        self.events.append(f"{t:7.2f}s {msg}")
+
+    def run(self) -> str:
+        v = self.vehicle
+        if self.pilot_starts:
+            # Stream zero setpoints + clearance until the pilot arms and selects OFFBOARD.
+            while not (v.armed() and v.in_offboard()):
+                v.send_distance_sensor(self.source.update(v.attitude_rpy(), v.position_ned()))
+                v.send_velocity_ned(0, 0, 0)
+                v.step()
+            self._event(v.time(), "pilot armed + OFFBOARD -> TAKEOFF")
+        else:
+            v.arm()
+            v.send_velocity_ned(0, 0, 0)    # PX4 needs setpoints streaming before OFFBOARD
+            v.start_offboard()
+        self._t0 = v.time()
+        while self.state not in ("DONE", "ABORT"):
+            self.tick()
+            v.step()
+        return self.state
+
+    def tick(self):
+        v = self.vehicle
+        t = v.time()
+        pos = v.position_ned()
+        est = self.source.update(v.attitude_rpy(), pos)
+        v.send_distance_sensor(est)
+        if est.valid:
+            self._last_valid_t = t
+        lost_for = math.inf if self._last_valid_t is None else t - self._last_valid_t
+
+        if self.state not in ("LAND", "DONE", "TAKEOFF") and not v.in_offboard():
+            self._event(t, "pilot left OFFBOARD (RC override) -> ABORT")
+            self.state = "ABORT"
+            return
+        if t - self._t0 > self.max_time_s and self.state not in ("LAND", "DONE"):
+            self._event(t, "mission timeout -> LAND")
+            self.state = "LAND"
+
+        vx = vz = 0.0
+        phase = "-"
+        target = self.cfg["setpoint_m"]
+        if self.state == "TAKEOFF":
+            vz = -0.3 * self.cfg["max_climb_rate_mps"] / 0.25
+            if est.valid and est.clearance_m > self.takeoff_clearance_m:
+                self.state = "CLIMB"
+                self._event(t, "airborne -> CLIMB")
+            elif t - self._t0 > 15:
+                self._event(t, "no lift-off / no vision in 15 s -> LAND")
+                self.state = "LAND"
+        elif self.state in ("CLIMB", "FOLLOW"):
+            if lost_for > 4 * self.timeout:
+                self._event(t, f"vision lost {lost_for:.1f}s -> LAND")
+                self.state = "LAND"
+            elif lost_for > self.timeout or not est.valid:
+                phase = "VISION_LOST_HOVER"
+            else:
+                cmd = self.ctrl.update(est, self.dt, forward=self.state == "FOLLOW")
+                vx, vz, phase, target = cmd.vx, cmd.vz, cmd.phase, cmd.target_m
+                if self.state == "CLIMB" and abs(est.clearance_m - target) < 0.015 and abs(est.rate_mps) < 0.05:
+                    self.state = "FOLLOW"
+                    self._event(t, "at setpoint -> FOLLOW")
+                if self.state == "FOLLOW" and pos[0] >= self.course_end_x:
+                    self.state = "END"
+                    self._event(t, "course end -> END")
+        elif self.state == "END":
+            self.state = "LAND"
+        elif self.state == "LAND":
+            v.land()
+            if not v.armed():
+                self.state = "DONE"
+                self._event(t, "landed + disarmed -> DONE")
+        if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END"):
+            v.send_velocity_ned(vx, 0.0, vz)
+        self.log.append(LogRow(t, self.state, phase, pos[0], pos[2],
+                               est.clearance_m if est.valid else math.nan, est.valid, target, vx, vz))

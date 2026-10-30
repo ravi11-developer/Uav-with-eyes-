@@ -1,0 +1,55 @@
+"""Fast Python vehicle model for closed-loop tests without PX4.
+
+Velocity setpoints are tracked with a first-order lag (like PX4's velocity loop),
+plus a small random height wobble. Time is simulated, so a full course takes
+well under a second of CPU.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from clearance_sources.base import ClearanceEstimate
+
+
+class SimVehicle:
+    def __init__(self, dt: float = 0.05, tau_xy: float = 0.4, tau_z: float = 0.3,
+                 wobble_m: float = 0.003, seed: int = 1, start_x: float = 0.0):
+        self.dt, self.tau_xy, self.tau_z, self.wobble = dt, tau_xy, tau_z, wobble_m
+        self.rng = np.random.default_rng(seed)
+        self.t = 0.0
+        self.p = np.array([start_x, 0.0, 0.0])
+        self.v = np.zeros(3)
+        self.cmd = np.zeros(3)
+        self._armed = False
+        self._offboard = False
+        self._landing = False
+        self.pilot_takeover_at = None       # sim time at which RC override happens
+        self.distance_msgs = 0
+
+    # Vehicle interface
+    def time(self): return self.t
+    def attitude_rpy(self): return (0.0, float(-self.v[0] * 0.05), 0.0)
+    def position_ned(self): return tuple(float(a) for a in self.p)
+    def armed(self): return self._armed
+    def in_offboard(self): return self._offboard
+    def arm(self): self._armed = True
+    def start_offboard(self): self._offboard = True
+    def send_velocity_ned(self, vx, vy, vz): self.cmd = np.array([vx, vy, vz])
+    def send_distance_sensor(self, est: ClearanceEstimate): self.distance_msgs += 1
+    def land(self): self._landing = True
+
+    def step(self):
+        if self._landing:
+            self.cmd = np.array([0.0, 0.0, 0.3])
+        a = np.array([self.dt / self.tau_xy] * 2 + [self.dt / self.tau_z])
+        self.v += a * (self.cmd - self.v)
+        self.p += self.v * self.dt
+        self.p[2] += self.rng.normal(0, self.wobble) * np.sqrt(self.dt)
+        if self.p[2] > 0:                     # floor (home ground) at z = 0
+            self.p[2] = 0.0
+            self.v[2] = min(self.v[2], 0.0)
+            if self._landing:
+                self._armed = False
+        self.t += self.dt
+        if self.pilot_takeover_at is not None and self.t >= self.pilot_takeover_at:
+            self._offboard = False
