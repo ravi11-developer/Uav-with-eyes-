@@ -1,0 +1,57 @@
+# Checklists
+
+Print these. Tick every line, every flight. **Two people** for every powered test: pilot (RC, kill switch) and operator (laptop/Pi, logs, tether).
+
+## A. LiPo handling (2× 3S 3300 mAh 25C)
+- [ ] Charge only in the **LiPo-safe bag**, on a non-flammable surface, attended, balance mode, **1 C (3.3 A)**.
+- [ ] Storage voltage 3.80–3.85 V/cell if not flying within 2 days.
+- [ ] Before flight: 12.4–12.6 V (4.15–4.2 V/cell), cells within 0.03 V of each other.
+- [ ] Land at 3.6 V/cell under load (PX4 warns at 20 %, lands at 12 %).
+- [ ] Puffy, dented, or hot battery: **do not use**. Put it in the bag outside.
+- [ ] Never leave a battery connected to the drone when not testing.
+
+## B. Pre-flight (every flight)
+**Frame and props**
+- [ ] Props: correct direction per motor (M1 FR CCW, M2 RL CCW, M3 FL CW, M4 RR CW), no chips, nuts tight.
+- [ ] Arms tight, landing gear tight, skids not cracked.
+- [ ] Nothing can touch a prop: CSI ribbons, tether, zip-tie tails.
+- [ ] Battery strapped, cannot slide.
+
+**Vision**
+- [ ] Lenses clean, focus still locked at ~30 cm (paint/tape mark not moved).
+- [ ] Camera mount at 60°, both boards firmly held.
+- [ ] IR projector on (if used for this test).
+
+**Electronics**
+- [ ] UBEC output 5.0–5.2 V (first time and after any crash).
+- [ ] Pi boots; `systemctl status pushpak` active; clearance shown in the log/console.
+- [ ] QGC: no preflight errors, EKF OK, **DISTANCE_SENSOR** arriving at ≥ 10 Hz, flow quality > 0.
+- [ ] Mode switch (SwC) in **Stabilized** or Position, **not Offboard**, before arming.
+- [ ] Kill switch (SwA) tested: arm on the ground, flip kill, motors stop.
+- [ ] `config/modes.yaml` mode matches the test plan step (20cm / 15cm / 10cm).
+
+**Area and safety**
+- [ ] **Tether** attached to the frame centre, other end held/anchored, length < 1.5 m.
+- [ ] People ≥ 2 m away, eye protection for anyone close.
+- [ ] Phone on tripod recording the side view against the tape measure (ground truth).
+- [ ] Fire extinguisher / sand bucket + LiPo bag within reach.
+
+## C. Arming and the mission
+1. [ ] Operator: "logs running" (PX4 logs from boot; the Pi writes `~/pushpak_logs/`).
+2. [ ] Pilot: arm in Stabilized/Position, throttle low.
+3. [ ] Pilot: flip SwC to **Offboard** → the Pi mission starts (TAKEOFF → CLIMB → FOLLOW).
+4. [ ] Pilot keeps a thumb on the sticks. **Any stick input or SwC out of Offboard takes control back** (`COM_RC_OVERRIDE`).
+5. [ ] At the course end the mission lands and disarms by itself.
+6. **Abort:** SwC → Position (hover) or Stabilized; **kill (SwA)** if anything is touching or burning.
+
+## D. Post-flight
+- [ ] Disarm, **unplug the battery first**, then everything else.
+- [ ] Motor temperature: touch test, ≤ warm. Hot = check props/ESC calibration.
+- [ ] Copy logs: `scp pi@<ip>:~/pushpak_logs/*.csv logs/`, ULog from the SD/QGC.
+- [ ] Run `python -m tools.analyze_logs logs/<file>.csv --ulog <file>.ulg` and note RMSE / min clearance in the test sheet.
+- [ ] Note anything odd (vibration, drift, vision dropouts) in the test sheet.
+
+## E. Tether
+- Use braided fishing line or paracord, **≤ 1.5 m**, tied to the frame centre (not an arm), anchored to a heavy object.
+- Keep it slack in normal flight; it should only stop a fly-away or a climb into the ceiling.
+- Check the knot and the line for prop nicks before every flight.
