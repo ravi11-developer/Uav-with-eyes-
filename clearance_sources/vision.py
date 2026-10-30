@@ -42,7 +42,7 @@ class SimFrames:
 
 class VisionSource:
     def __init__(self, cfg: dict, frames=None, rectify_maps=None, clock: Callable[[], float] = time.monotonic,
-                 **sim_kwargs):
+                 min_valid_fraction: float = 0.25, **sim_kwargs):
         """frames: object with read(attitude_rpy, position_ned) -> (left, right, t) or read() -> (left, right, t).
         Default: SimFrames for camera_source 'simulated', ArducamStereo for 'real'."""
         self.cfg = cfg
@@ -62,6 +62,8 @@ class VisionSource:
         self.filter = HeightFilter(timeout_s=cfg["vision_timeout_s"])
         self.last = None
         self._terrain = None
+        self.min_valid_fraction = min_valid_fraction
+        self.rejected_frames = 0
 
     def update(self, attitude_rpy, position_ned) -> ClearanceEstimate:
         roll, pitch, _ = attitude_rpy
@@ -71,6 +73,19 @@ class VisionSource:
             left, right, t = self.frames.read()
         x, z = position_ned[0], position_ned[2]
         res = self.depth.compute(left, right, roll=roll, pitch=pitch)
+        if res.valid_fraction < self.min_valid_fraction:
+            # Untextured/dark/noisy view: SGBM still returns some points, but they are garbage
+            # (B7: plain grey surface without dots -> 5 % valid pixels, 9.7 cm mean error).
+            # Treat as no measurement; the filter times out and the mission hovers.
+            self.rejected_frames += 1
+            h, rate, valid = self.filter.update(t, None)
+            if not valid or self._terrain is None:
+                self.last = ClearanceEstimate.invalid(t)
+            else:
+                e = self._terrain
+                self.last = ClearanceEstimate(t, h - e.surface_m, rate, e.step_ahead_m, e.step_distance_m,
+                                              e.slope_rad, True, 0)
+            return self.last
         est = self.map.update(res.points_level, x, z)
         self.map.forget_behind(x)
         h, rate, valid = self.filter.update(t, est.gear_height_m if est.valid else None)

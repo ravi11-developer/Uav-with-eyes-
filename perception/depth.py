@@ -22,6 +22,7 @@ class DepthResult:
     points_cam: np.ndarray       # (N, 3) OpenCV camera frame, metres
     points_level: np.ndarray     # (N, 3) level FLU frame, origin at the gear bottom below the centre
     pixels: np.ndarray           # (N, 2) working-size (u, v) of each point
+    valid_fraction: float = 1.0  # share of pixels with a valid disparity (quality: ~0.7 good, < 0.25 bad)
 
 
 class DepthEstimator:
@@ -73,4 +74,4 @@ class DepthEstimator:
         pc = np.column_stack([(u + 0.5 - self.cx) * Z / self.f, (v + 0.5 - self.cy) * Z / self.f, Z])
         R = camera_rotation(self.cfg["drone"]["camera"]["tilt_deg"], roll, pitch)
         pl = pc @ R.T + camera_offset(self.cfg, roll, pitch)
-        return DepthResult(d, pc, pl, np.column_stack([u, v]))
+        return DepthResult(d, pc, pl, np.column_stack([u, v]), float(np.isfinite(d).mean()))
