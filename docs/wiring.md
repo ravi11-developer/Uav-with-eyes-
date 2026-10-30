@@ -10,7 +10,7 @@ connector's pin 1 (red/marked wire). **⚠ CHECK** = confirm on the real part be
 | Power module output (XT60) | PDB / ESC power bus (450 frame bottom plate has PDB pads) | XT60 → PDB pads, 12–14 AWG | Solder to the frame's PDB. |
 | Power module 6-pin cable | Pixhawk **POWER** port | 6-pin DF13 (in kit) | Pins: 1-2 VCC 5.3 V, 3 current sense, 4 voltage sense, 5-6 GND. Powers the Pixhawk only. |
 | PDB pads (battery voltage) | **UBEC 5 V 5 A** input | 18–20 AWG, or XT60 Y-splitter before the power module | Fit the UBEC far from the compass/GPS mast. |
-| UBEC output 5 V | **Raspberry Pi 5** GPIO pin 2 (5 V) and pin 6 (GND) | 2-wire Dupont/JST, 20 AWG | ⚠ Measure 5.0–5.2 V with a meter **before** connecting the Pi. Use pin 4 (5 V) and pin 14 (GND) as a second pair for current sharing. With GPIO power the Pi 5 limits its USB ports to 600 mA (fine: cameras use CSI). |
+| UBEC output 5 V | **Raspberry Pi 5** GPIO **pins 2 + 4 (5 V)** and **pins 6 + 9 (GND)** | 4 Dupont leads, 20 AWG | ⚠ Measure 5.0–5.2 V with a meter **before** connecting the Pi. Two pins each way share the current. Pin 14 is kept for the TELEM2 ground (one plug per pin). With GPIO power the Pi 5 limits its USB ports to 600 mA (fine: cameras use CSI). |
 | ESC battery leads (×4) | PDB pads | 14–16 AWG | Red = +, black = −. |
 
 ## 2. Motors and ESCs (PX4 quad X, *Generic Quadcopter*, `SYS_AUTOSTART 4001`)
@@ -55,14 +55,14 @@ DF13 6-pin TELEM pinout: **1 VCC 5 V, 2 TX (out), 3 RX (in), 4 CTS, 5 RTS, 6 GND
 | Right OV9281 board | CamArray HAT camera port **B** | 22-pin → 22-pin, ~30 cm | |
 | CamArray HAT output | **Pi 5 CAM1** connector | 22-pin → 22-pin, 300 mm (in kit) | Overlay `dtoverlay=arducam-pivariety` (CAM1 default). Use `,cam0` for CAM0. |
 | Pi 5 GPIO 14/15 | Pixhawk TELEM2 | §3 | |
-| 850 nm IR dot projector | 5 V + GND from the Pi header (pin 4 / pin 9) or the UBEC | 2-wire | ⚠ CHECK the projector's voltage and current. For on/off tests, switch it with a logic-level MOSFET on GPIO17. |
+| 850 nm IR dot projector | 5 V + GND **spliced from the UBEC output** (the Pi header pins are all taken) | 2-wire, solder + heat-shrink | ⚠ CHECK the projector's voltage and current. For on/off tests, switch it with a logic-level MOSFET on GPIO17. |
 | Pi 5 active cooler | Pi 5 fan header | | Fit before the first boot. |
 | 64 GB microSD | Pi 5 | | Clone it after setup (spare in the crash kit). |
 
 ## 6. Sensors not used for control
 | Sensor | Connection | Use |
 |---|---|---|
-| MicoAir MTF-01 optical flow + ToF | TELEM1 (§3) | Flow: position hold. **ToF: logged only, never fused** (brief rule). |
+| MicoAir MTF-01 optical flow + ToF | TELEM1 (§3). Mounted under the **rear-left corner** of the bottom plate (battery is at the centre), away from the IR dot pattern, which moves with the drone and would read as zero flow. `EKF2_OF_POS_X -0.05`, `EKF2_OF_POS_Y -0.036` | Flow: position hold. **ToF: logged only, never fused** (brief rule). |
 | Sharp GP2Y0A41SK0F (4–30 cm), optional | 5 V, GND, analog out → Pixhawk ADC 6.6V | Ground truth only, if the TA allows. Mount it on the landing gear **6–8 cm above the gear bottom** (in 20 cm mode the frame is beyond its 30 cm range). Output ≈ 0.3–3.1 V. ⚠ PX4 has no driver for it: log `adc_report` (add it to the logger topics) and convert offline. |
 
 ## 7. Grounding and noise

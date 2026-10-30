@@ -165,17 +165,17 @@ tr:last-child td { border-bottom: 0; }
 /* ------------------------------------------------------------------ data */
 const GUIDES = [
   { id: "frame", title: "Frame and landing gear", k: "Guide 1", blurb: "Solder the power board, bolt the 450 frame together, fit the 12 cm printed landing gear.", steps: [
-    { t: "Lay out the frame kit", show: ["bottom"], focus: ["bottom"], parts: [["1", "450 frame bottom plate (power board)"], ["1", "top plate"], ["4", "arms (2 red = front)"], ["16", "M3 frame screws"]],
-      do: ["Bottom plate with the solder pads facing up. Front = the side where the red arms will go.", "Sort the screws: M3 × 8 for the arms, M3 × 25 for the landing gear."],
+    { t: "Lay out the frame kit", show: ["bottom"], focus: ["bottom"], parts: [["1", "450 frame bottom plate (power board)"], ["1", "top plate"], ["4", "arms (2 red = front)"], ["24", "M2.5 × 6 arm screws"]],
+      do: ["Bottom plate with the solder pads facing up. Front = the side where the red arms will go.", "Sort the screws: M2.5 × 6 for the arms (24 in the usual kit), M3 × 8 for the motors, M3 × 25 for the landing gear."],
       check: "No cracks around the arm holes; the board pads are clean and bright." },
     { t: "Solder the power board", show: ["bottom", "leads"], focus: ["leads"], parts: [["1", "power-module XT60 lead"], ["4", "ESC power leads"], ["1", "UBEC input lead"]],
       do: ["Tin each pad and each wire first (60/40 solder, iron ~350 °C).", "Red to +, black to −. One ESC pair per corner pad set.", "Add a short 2-wire lead for the UBEC input on a free pad pair."],
       warn: "Before anything else touches it: multimeter on continuity between + and −. No beep, or find the bridge.",
       check: "Tug every wire. No dull or balled joints." },
-    { t: "Fit the four arms", show: ["bottom", "leads", "arms"], focus: ["arms"], parts: [["4", "arms"], ["8", "M3 × 8 screws"]],
+    { t: "Fit the four arms", show: ["bottom", "leads", "arms"], focus: ["arms"], parts: [["4", "arms"], ["12", "M2.5 × 6 screws"]],
       do: ["Red arms at the front-left and front-right.", "Screws through the bottom plate into the arms. Blue thread-lock, snug, then a quarter turn more."],
       check: "Arms don't twist when you push a tip sideways." },
-    { t: "Close with the top plate", show: ["bottom", "leads", "arms", "top"], focus: ["top"], parts: [["1", "top plate"], ["8", "M3 × 8 screws"]],
+    { t: "Close with the top plate", show: ["bottom", "leads", "arms", "top"], focus: ["top"], parts: [["1", "top plate"], ["12", "M2.5 × 6 screws"]],
       do: ["Route the ESC power leads out between the plates towards each arm before closing.", "Same screw routine as the bottom."],
       check: "Frame sits flat on the bench; nothing pinched between plates." },
     { t: "Print and fit the tall landing gear", show: ["bottom", "leads", "arms", "top", "gear"], focus: ["gear"], parts: [["2", "printed landing gear, 120 mm, rounded skids (PLA)"], ["4", "M3 × 25 screws + nuts"]],
@@ -211,7 +211,7 @@ const GUIDES = [
       do: ["Motor n → <span class='port'>MAIN OUT n</span> (1–4).", "Signal (white/yellow) on the top row <span class='port'>S</span>, ground (black/brown) on the bottom row."],
       check: "Matches the numbers you wrote on the arms." },
     { t: "Power module and battery", show: ["frame", "motors", "escs", "pixhawk", "sig", "pm", "battery"], focus: ["pm", "battery"], parts: [["1", "power module (Pixhawk kit)"], ["1", "3S 3300 mAh 25C LiPo"], ["1", "battery strap"]],
-      do: ["Battery XT60 → power module → power-board XT60.", "Power-module 6-pin cable → <span class='port'>POWER</span>.", "Strap the battery under the bottom plate, centred between the skids."],
+      do: ["Battery XT60 → power module → power-board XT60.", "Power-module 6-pin cable → <span class='port'>POWER</span>.", "Strap the battery under the bottom plate, about 20 mm behind centre (its front end must clear the camera wedge)."],
       warn: "Don't plug the battery in yet. First power-up only after the checks in Guide 4.",
       check: "Lift the frame by its centre: it hangs level (CG at the centre)." },
     { t: "Receiver and switches", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx"], focus: ["rx"], parts: [["1", "FlySky FS-iA6B receiver"], ["1", "3-wire servo lead"]],
@@ -221,7 +221,7 @@ const GUIDES = [
       do: ["Buzzer → <span class='port'>BUZZER</span>, safety switch → <span class='port'>SWITCH</span>.", "Stick both to the top plate with foam tape."],
       check: "Power-up tune plays (USB power is enough)." },
     { t: "MicoAir MTF-01 flow sensor", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx", "buzzer", "mtf"], focus: ["mtf"], parts: [["1", "MicoAir MTF-01"], ["1", "4-wire lead"]],
-      do: ["Under the frame, lens facing straight down, nothing in its view (not even a skid).", "MTF-01 TX → <span class='port'>TELEM1 pin 3</span>, RX → <span class='port'>pin 2</span>, 5 V → <span class='port'>pin 1</span>, GND → <span class='port'>pin 6</span>.", "Optional: route it to a Pi UART instead (wiring option B) so its ToF can never reach PX4."],
+      do: ["Under the <b>rear-left corner</b> of the bottom plate (the battery takes the centre), lens straight down, nothing in its view, away from the IR dot pattern (dots move with the drone and read as zero flow).", "MTF-01 TX → <span class='port'>TELEM1 pin 3</span>, RX → <span class='port'>pin 2</span>, 5 V → <span class='port'>pin 1</span>, GND → <span class='port'>pin 6</span>.", "Optional: route it to a Pi UART instead (wiring option B) so its ToF can never reach PX4."],
       warn: "The MTF-01's own ToF distance is logged only, never used for control (project rule).",
       check: "Tilt the drone by hand: flow and gyro agree in QGC (flow-vs-attitude check)." }
   ]},
@@ -233,7 +233,7 @@ const GUIDES = [
       do: ["Fit the cooler before the first boot.", "Pi on the deck, USB-C side towards the back."],
       check: "Fan cable on the fan header; microSD clicked in." },
     { t: "UBEC power for the Pi", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec"], focus: ["ubec"], parts: [["1", "UBEC 5 V 5 A"]],
-      do: ["UBEC input → the power-board lead from Guide 1.", "UBEC output → Pi <span class='port'>pin 2 (5 V)</span> and <span class='port'>pin 6 (GND)</span>; second pair on <span class='port'>pin 4</span> / <span class='port'>pin 14</span>.", "Keep the UBEC away from the Pixhawk (magnetic noise)."],
+      do: ["UBEC input → the power-board lead from Guide 1.", "UBEC output → Pi <span class='port'>pins 2 + 4 (5 V)</span> and <span class='port'>pins 6 + 9 (GND)</span>. Pin 14 stays free for the TELEM2 ground (one plug per pin).", "Keep the UBEC away from the Pixhawk (magnetic noise)."],
       warn: "Measure 5.0–5.2 V with a multimeter BEFORE connecting the Pi. A wrong UBEC kills it instantly.",
       check: "Pi boots on battery power; no undervoltage warning in <code>dmesg</code>." },
     { t: "CamArray HAT", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat"], focus: ["hat"], parts: [["1", "Arducam CamArray HAT (B0266 kit)"], ["1", "300 mm 22-pin ribbon (kit)"], ["4", "M2.5 standoffs"]],
@@ -248,7 +248,7 @@ const GUIDES = [
       warn: "Any focus change after calibration invalidates it. Calibrate (B2) after this step.",
       check: "Witness marks line up after every flight." },
     { t: "850 nm IR dot projector", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons", "ir"], focus: ["ir"], parts: [["1", "850 nm Class 1 IR dot projector"]],
-      do: ["Between the two cameras, aimed at the same patch of ground.", "Power from 5 V (Pi pin 4 / GND pin 9) or the UBEC; check its rating first."],
+      do: ["Between the two cameras, aimed at the same patch of ground.", "Power from a splice on the UBEC output (all usable Pi 5 V/GND pins are taken); check its rating first."],
       warn: "Fly with the projector on. On plain cardboard, vision without dots is 3–5× less accurate (perception report).",
       check: "The OV9281 images (no IR-cut filter) show the dots on the floor." },
     { t: "Pi to Pixhawk UART", show: ["frame", "pixhawk", "battery", "deck", "pi", "ubec", "hat", "wedge", "cams", "ribbons", "ir", "uart"], focus: ["uart"], parts: [["1", "DF13 6-pin to jumper lead"]],
@@ -338,8 +338,8 @@ function buildModel(THREE) {
   for (const s of [-1, 1]) { const ant = add("rx", cyl(.06, 5, mats.white, 6)); ant.position.set(-6.5, C.topY + 2, 3.2 + s * .6); ant.rotation.z = s * .9; }
   const buz = add("buzzer", cyl(.6, .8, mats.black)); buz.position.set(-4.2, C.topY + .4, -3.5);
   const sw = add("buzzer", box(.9, .8, .9, mats.red)); sw.position.set(-2.8, C.topY + .4, -3.6);
-  const mtf = add("mtf", box(2.5, .85, 1.06, mats.black)); mtf.position.set(-5.5, C.plateY - 3.4, 0);
-  const lens = add("mtf", cyl(.35, .2, mats.metal)); lens.position.set(-5.5, C.plateY - 3.9, 0);
+  const mtf = add("mtf", box(2.5, .85, 1.06, mats.black)); mtf.position.set(-5, C.plateY - 1, -3.6);   // rear-left corner
+  const lens = add("mtf", cyl(.35, .2, mats.metal)); lens.position.set(-5, C.plateY - 1.5, -3.6);
   // deck + Pi 5 + cooler + HAT + UBEC
   const deck = add("deck", box(12, .3, 9, mats.pla)); deck.position.set(-1, C.topY + 3.2, 0);
   for (const [dx, dz] of [[-5, -3.8], [-5, 3.8], [3, -3.8], [3, 3.8]]) { const p = add("deck", cyl(.15, 2.6, mats.metal, 8)); p.position.set(dx, C.topY + 1.8, dz); }
@@ -500,7 +500,7 @@ function wiringView() {
     ["Power module out", "power board pads", "XT60 → pads, 12–14 AWG", "Feeds the 4 ESCs and the UBEC"],
     ["Power module 6-pin", "Pixhawk POWER", "1-2 VCC 5.3 V · 3 current · 4 voltage · 5-6 GND", "BAT_N_CELLS 3"],
     ["Power board", "UBEC 5 V 5 A in", "18–20 AWG", "Away from the Pixhawk"],
-    ["UBEC out", "Pi 5 pin 2 (5 V) + pin 6 (GND)", "second pair pin 4 / pin 14", "Measure 5.0–5.2 V first"],
+    ["UBEC out", "Pi 5 pins 2 + 4 (5 V), pins 6 + 9 (GND)", "4 Dupont leads", "Measure 5.0–5.2 V first"],
     ["ESC 1–4 signal", "Pixhawk MAIN OUT 1–4", "signal top row, ground bottom", "Red BEC wire removed"],
     ["FS-iA6B CH1/PPM", "Pixhawk RC IN", "3-wire servo lead", "TX output mode: PPM; CH5 SwA kill, CH6 SwC mode"],
     ["MTF-01", "Pixhawk TELEM1", "5 V→1 · RX←2 TX · TX→3 RX · GND 6", "MAV_0_CONFIG 101, 115200; ToF logged only"],
@@ -510,7 +510,7 @@ function wiringView() {
     ["OV9281 left", "CamArray HAT port A", "22→22-pin ribbon, ~300 mm", "Left as seen by the drone"],
     ["OV9281 right", "CamArray HAT port B", "22→22-pin ribbon, ~300 mm", ""],
     ["CamArray HAT out", "Pi 5 CAM1", "22→22-pin, 300 mm (kit)", "dtoverlay=arducam-pivariety"],
-    ["850 nm IR projector", "5 V + GND (Pi pin 4 / 9 or UBEC)", "2-wire", "Check its rating"],
+    ["850 nm IR projector", "5 V + GND spliced from the UBEC output", "2-wire", "Check its rating"],
     ["Sharp GP2Y0A41 (optional)", "Pixhawk ADC 6.6V", "5 V, GND, analog out", "Ground truth only"]
   ];
   const ink = "var(--ink)", acc = "var(--accent)", pcb = "var(--pcb)";
@@ -545,7 +545,7 @@ function wiringView() {
         ${wire("M690 150 H725 V68 H760", ink)} ${pin(684, 154, "TELEM1", "end")}
         ${wire("M690 260 H760", ink)} ${pin(684, 264, "TELEM2", "end")} ${pin(700, 252, "2·3·6")}
         ${wire("M470 400 H335 V480", ink, true)} ${pin(476, 404, "ADC 6.6V")}
-        ${wire("M210 428 H230 V575 H745 V330", ink)} ${pin(560, 568, "5 V → Pi pin 2/4 · GND pin 6/14")}
+        ${wire("M210 428 H230 V575 H745 V330", ink)} ${pin(560, 568, "5 V → Pi pins 2+4 · GND pins 6+9")}
         ${wire("M950 255 H990", ink)} ${pin(956, 248, "CAM1")}
         ${wire("M1070 220 V116", ink)} ${pin(1078, 172, "A / B")}
         ${wire("M950 300 H970 V428 H990", ink)} ${pin(978, 360, "5 V")}
