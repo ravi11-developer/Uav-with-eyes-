@@ -20,7 +20,7 @@ The pass numbers come from the simulation (PX4 SITL + fake terrain, `reports/`) 
 | T8 | **15 cm, repeat T5–T7** | `mode: 15cm` (stop-climb-go) | Floor 7.5 cm never crossed, stops before every up-step. |
 | T9 | **10 cm, flat** | `mode: 10cm` | RMSE ≤ 1.5 cm, min ≥ 5 cm. |
 | T10 | **10 cm, boxes + ramp** | full course | **No floor (5 cm) crossing**, stops before every up-step, completes the course. Record the full run on video. |
-| T11 | **Failure tests** (20 cm mode, over flat floor) | | (a) Cover the cameras → hover within 0.5 s, land after 2 s. (b) Kill the Pi service → PX4 holds (COM_OBL_RC_ACT) within 0.5 s. (c) Switch off the TX → PX4 lands. |
+| T11 | **Failure tests** (20 cm mode, over flat floor) | | (a) Cover the cameras → hover within 0.5 s, land after 2 s. (b) Kill the Pi service → PX4 holds (COM_OBL_RC_ACT) within 0.5 s. (c) Switch off the TX → PX4 lands. (d) During the mission's own LAND, flip SwC to Position → the Pi stops commanding (event "pilot left LAND"), pilot keeps control. (e) Start with the lens covered → the drone lifts at most ~0.4 m, hovers, lands after 20 s. |
 
 ## Data to record for the report
 - Per run: mode, terrain, RMSE, min clearance, step recovery times (analyser), video file name.
