@@ -5,3 +5,4 @@ __pycache__/
 sitl/logs/
 *.ulg
 sim/data/
+reports/demo/
