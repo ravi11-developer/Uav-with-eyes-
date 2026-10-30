@@ -59,7 +59,26 @@ COURSES: dict[str, list[Feature]] = {
         Feature(5.6, 5.7, 0.10, 0.10, "narrow box 10 cm"),
     ],
 }
-COURSE_END_X = {"course": 6.2}
+def _ramp_len(h0, h1, deg=RAMP_DEG):
+    return abs(h1 - h0) / math.tan(math.radians(deg))
+
+
+# One continuous landscape (no flat gaps between obstacles): steps up, a ramp up, a plateau,
+# steps down, a ramp down, a ramp back up, a plateau, a drop, and a narrow box.
+_L = []
+_x = 0.8
+for h0, h1, run, name in [
+    (0.05, 0.05, 0.45, "step 5 cm"), (0.10, 0.10, 0.45, "step 10 cm"), (0.15, 0.15, 0.40, "step 15 cm"),
+    (0.15, 0.20, None, "ramp up 25 deg"), (0.20, 0.20, 0.55, "plateau 20 cm"), (0.10, 0.10, 0.40, "step down 10 cm"),
+    (0.10, 0.0, None, "ramp down 25 deg"), (0.0, 0.0, 0.35, "floor"), (0.0, 0.15, None, "ramp up 25 deg "),
+    (0.15, 0.15, 0.50, "plateau 15 cm"), (0.05, 0.05, 0.40, "step down 5 cm"), (0.0, 0.0, 0.25, "floor "),
+    (0.10, 0.10, 0.10, "narrow box 10 cm")]:
+    run = _ramp_len(h0, h1) if run is None else run
+    if max(h0, h1) > 0:
+        _L.append(Feature(round(_x, 4), round(_x + run, 4), h0, h1, name))
+    _x += run
+COURSES["landscape"] = _L
+COURSE_END_X = {"course": 6.2, "landscape": round(_x + 0.6, 3)}
 
 
 class Terrain:
@@ -126,11 +145,19 @@ class FakeTerrainSource:
         return -z - self.terrain.max_under(x, self.half)
 
     def _step_ahead(self, x: float) -> tuple[float, float]:
+        """Up-steps take priority: an obstacle behind a drop must not be hidden by the drop.
+        Returns (height of the highest surface within 0.1 m of the first up-edge, distance to that edge),
+        else the first drop, else (0, inf)."""
         h_now = self.terrain.max_under(x, self.half)
-        for d in np.arange(0.0, self.lookahead + 1e-9, 0.005):
-            h = self.terrain.height(x + self.half + d)
-            if abs(h - h_now) > self.step_threshold_m:
-                return h - h_now, self.half + d
+        ds = np.arange(0.0, self.lookahead + 1e-9, 0.005)
+        hs = np.array([self.terrain.height(x + self.half + d) for d in ds])
+        up = np.nonzero(hs - h_now > self.step_threshold_m)[0]
+        if len(up):
+            i = up[0]
+            return float(hs[i:i + 21].max() - h_now), float(self.half + ds[i])
+        down = np.nonzero(h_now - hs > self.step_threshold_m)[0]
+        if len(down):
+            return float(hs[down[0]] - h_now), float(self.half + ds[down[0]])
         return 0.0, math.inf
 
     def _measure(self, t: float, position_ned) -> ClearanceEstimate:

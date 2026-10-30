@@ -77,7 +77,9 @@ class MavlinkBridge:
         self._armed = False
         self._custom_mode = 0
         self._origin = None              # local NED at arming: course origin, gear on the ground
-        self._yaw0 = 0.0                 # heading at arming: course direction
+        self._yaw0 = 0.0                 # heading at arming (PX4 estimate): rotates velocity commands
+        self._yaw0_pos = 0.0             # heading used to rotate positions (true heading in SITL)
+        self._truth_yaw = None
         self.ground_truth = ground_truth
         self._truth = None               # (lat_deg, lon_deg, alt_m) from the simulator
         self._t_start = time.monotonic()
@@ -134,6 +136,8 @@ class MavlinkBridge:
                     self._custom_mode = msg.custom_mode
                 elif typ == "HIL_STATE_QUATERNION":
                     self._truth = (msg.lat * 1e-7, msg.lon * 1e-7, msg.alt * 1e-3)
+                    w, x, y, z = msg.attitude_quaternion
+                    self._truth_yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
                 elif typ == "STATUSTEXT":
                     print(f"[PX4] {msg.text}")
 
@@ -169,6 +173,9 @@ class MavlinkBridge:
         """Call with the lock held."""
         self._origin = self._current()
         self._yaw0 = self._att[2]
+        # SITL ground truth: positions are true, so rotate them with the TRUE heading. Using PX4's
+        # estimated yaw here tilted the course line by its few-degree yaw error (33 cm over 6 m).
+        self._yaw0_pos = self._truth_yaw if (self.ground_truth and self._truth_yaw is not None) else self._yaw0
 
     def position_age(self) -> float:
         """Seconds since the last LOCAL_POSITION_NED (the mission hovers if this grows)."""
@@ -191,7 +198,7 @@ class MavlinkBridge:
                        -(pos[2] - origin[2]))
         else:
             n, e, d = (p - o for p, o in zip(pos, origin))
-        c, s = math.cos(self._yaw0), math.sin(self._yaw0)
+        c, s = math.cos(self._yaw0_pos), math.sin(self._yaw0_pos)
         return (c * n + s * e, -s * n + c * e, d)
 
     def in_land_mode(self) -> bool:

@@ -27,7 +27,7 @@ class Command:
 
 class ClearanceController:
     def __init__(self, cfg: dict, margin_m: float = 0.04, step_min_m: float = 0.02,
-                 climb_tol_m: float = 0.01, max_bias_mps: float = 0.12):
+                 climb_tol_m: float = 0.01, max_bias_mps: float = 0.12, no_descent_gap_m: float = 0.30):
         self.cfg = cfg
         g = cfg["gains"]
         self.kp, self.ki, self.kd, self.kff = g["kp"], g["ki"], g["kd"], g.get("kff", 0.0)
@@ -41,10 +41,11 @@ class ClearanceController:
         self.margin = margin_m          # be at the new height this far before the edge
         self.step_min = step_min_m
         self.climb_tol = climb_tol_m
+        self.no_descent_gap_m = no_descent_gap_m
+        self.i_band = 0.05
         # The integral term cancels PX4's vertical-velocity bias: PX4 tracks our velocity
         # setpoint against its baro-based EKF, which drifts (measured in SITL: up to 6.6 cm/s).
         self.i_max = max_bias_mps / self.ki if self.ki > 0 else 0.0
-        self.i_band = 0.03
         self.no_step_ticks = 0
         self.reset()
 
@@ -58,9 +59,16 @@ class ClearanceController:
     def _pid(self, target: float, est: ClearanceEstimate, dt: float) -> float:
         """Return upward velocity (m/s) from the clearance error."""
         err = target - est.clearance_m
-        if abs(err) < self.i_band:          # anti-windup: integrate only near the target
+        out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
+        # Anti-windup by saturation: don't integrate while the output is already at its limit in
+        # the direction of the error (e.g. the long max-rate descent after a drop). An error-size
+        # band alone froze the I term at a stale value and parked the drone 4.5 cm low; a 3 cm band was
+        # too narrow, 5 cm (with the saturation check) was the best compromise over 2 courses x 8 seeds.
+        saturated = (out >= self.max_up and err > 0) or (out <= -self.max_down and err < 0)
+        if not saturated and abs(err) < self.i_band:
             self.integral = max(-self.i_max, min(self.i_max, self.integral + err * dt))
-        return self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
+            out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
+        return out
 
     def _clamp_up(self, up: float) -> float:
         return max(-self.max_down, min(self.max_up, up))
@@ -69,6 +77,11 @@ class ClearanceController:
         if not est.valid or math.isnan(est.clearance_m):
             return Command(0.0, 0.0, "HOLD", self.sp)          # mission handles the timeout
         cmd = self._update(est, dt, forward)
+        if (cmd.phase != "FLOOR" and est.step_ahead_m > self.step_min and math.isfinite(est.step_distance_m)
+                and est.step_distance_m - self.half < self.no_descent_gap_m and cmd.vz > 0):
+            # An up-step is close: don't descend into a gap we are about to climb out of
+            # (descending at full rate and then reversing overshoots below the floor).
+            cmd.vz = 0.0
         if (cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad) and est.slope_rad > 0
                 and est.step_ahead_m >= 0):
             # Slope feed-forward, uphill only: on a ramp the surface rises v*tan(slope) under the moving

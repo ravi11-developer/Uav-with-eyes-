@@ -50,6 +50,8 @@ class LogRow:
     target_m: float
     vx: float
     vz: float
+    y: float = 0.0          # cross-track position (course frame, + right)
+    vy: float = 0.0
 
 
 @dataclass
@@ -62,6 +64,8 @@ class Mission:
     takeoff_speed_mps: float = 0.4
     takeoff_timeout_s: float = 20.0
     takeoff_max_height_m: float = 0.40      # blind climb limit (no valid vision yet): then hover until timeout
+    hold_gain: float = 1.0                  # position hold (1/s) on the course line
+    hold_max_mps: float = 0.15
     max_time_s: float = 300.0
     pilot_starts: bool = False              # real drone: pilot arms + flips to OFFBOARD on the RC
     state: str = "TAKEOFF"
@@ -76,6 +80,7 @@ class Mission:
         self._t0 = None
         self._land_t = None
         self._land_confirmed = False
+        self._x_hold = None
 
     def _event(self, t, msg):
         self.events.append(f"{t - (self._t0 if self._t0 is not None else t):7.2f}s {msg}")
@@ -172,7 +177,18 @@ class Mission:
             if not v.armed():
                 self.state = "DONE"
                 self._event(t, "landed + disarmed -> DONE")
+        vy = 0.0
         if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END"):
-            v.send_velocity_ned(vx, 0.0, vz)
+            # Stay on the course line: cross-track hold (y = 0), and along-track hold whenever the
+            # controller stops forward motion (take-off, climb, stop-climb-go, vision-lost hover).
+            # Without it, wind / estimate drift walks the drone sideways off the boxes.
+            vy = max(-self.hold_max_mps, min(self.hold_max_mps, -self.hold_gain * pos[1]))
+            if vx == 0.0:
+                if self._x_hold is None:
+                    self._x_hold = pos[0]
+                vx = max(-self.hold_max_mps, min(self.hold_max_mps, -self.hold_gain * (pos[0] - self._x_hold)))
+            else:
+                self._x_hold = None
+            v.send_velocity_ned(vx, vy, vz)
         self.log.append(LogRow(t, self.state, phase, pos[0], pos[2],
-                               est.clearance_m if est.valid else math.nan, est.valid, target, vx, vz))
+                               est.clearance_m if est.valid else math.nan, est.valid, target, vx, vz, pos[1], vy))

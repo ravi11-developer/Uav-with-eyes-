@@ -39,18 +39,19 @@ class Recorder:
 
     def __init__(self, vision: VisionSource):
         self.v = vision
-        self.left = self.disp = self.pts = None
+        self.left = self.right = self.disp = self.pts = None
+        self.valid_fraction = 0.0
         frames, depth = vision.frames, vision.depth
         read, compute = frames.read, depth.compute
 
         def read_hook(*a):
             out = read(*a)
-            self.left = out[0]
+            self.left, self.right = out[0], out[1]
             return out
 
         def compute_hook(*a, **k):
             res = compute(*a, **k)
-            self.disp, self.pts = res.disparity, res.points_level
+            self.disp, self.pts, self.valid_fraction = res.disparity, res.points_level, res.valid_fraction
             return res
         frames.read = read_hook
         depth.compute = compute_hook
@@ -182,6 +183,16 @@ def main(argv=None):
     t_start = [None]
     trace = []
 
+    rng = np.random.default_rng(7)
+    MTF_AHEAD, MTF_UP = -0.055, 0.086      # MTF-01 under the bottom plate: 5.5 cm behind centre, 8.6 cm above gear bottom
+    f_px = vision.depth.f
+    B = vision.depth.B
+
+    def panel(img, x, y, w, h, gray_or_bgr, title):
+        im = gray_or_bgr if gray_or_bgr.ndim == 3 else cv2.cvtColor(gray_or_bgr, cv2.COLOR_GRAY2BGR)
+        img[y:y + h, x:x + w] = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
+        text(img, title, (x, y - 8), .5, DIM)
+
     def tick():
         orig_tick()
         r = m.log[-1]
@@ -190,41 +201,53 @@ def main(argv=None):
         x, gear_h = r.x, -r.z
         true_c = truth.truth((x, 0, r.z))
         est_c = r.clearance_m
-        trace.append((r.t - t_start[0], est_c, true_c, r.target_m))
+        # Simulated IR ToF (MTF-01): straight down from the sensor, its own spot only, logged only
+        tof_range = gear_h + MTF_UP - truth.terrain.height(x + MTF_AHEAD) + rng.normal(0, 0.005)
+        tof_c = tof_range - MTF_UP
+        trace.append((r.t - t_start[0], est_c, true_c, r.target_m, tof_c))
         img = np.full((H, W, 3), BG, np.uint8)
-        # camera image + disparity
+        pw, ph = 400, 250
         if rec.left is not None:
-            cam = cv2.resize(rec.left, (560, 350), interpolation=cv2.INTER_NEAREST)
-            img[50:400, 20:580] = cv2.cvtColor(cam, cv2.COLOR_GRAY2BGR)
+            panel(img, 20, 40, pw, ph, rec.left, "left camera (what the pipeline processes)")
+            panel(img, 440, 40, pw, ph, rec.right, "right camera")
+        zc = math.nan
         if rec.disp is not None:
-            d = np.nan_to_num(rec.disp, nan=0)
-            dc = cv2.applyColorMap(np.clip(d / 96 * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_TURBO)
-            dc[rec.disp != rec.disp] = (40, 40, 40)
-            img[50:400, 600:1160] = cv2.resize(dc, (560, 350), interpolation=cv2.INTER_NEAREST)
-        text(img, "left camera (OV9281, 850 nm dots)", (20, 38), .55, DIM)
-        text(img, "SGBM disparity (near = red)", (600, 38), .55, DIM)
-        side_view(img, 20, 420, 760, 280, truth.terrain, truth.half, x, gear_h, rec.pts, est_c, true_c, cfg)
-        # numbers + clearance trace
+            d = rec.disp
+            with np.errstate(divide="ignore", invalid="ignore"):
+                Z = f_px * B / d
+            zc_val = Z[Z.shape[0] // 2, Z.shape[1] // 2]
+            zc = float(zc_val) if np.isfinite(zc_val) else math.nan
+            zn = np.clip((Z - 0.15) / (0.55 - 0.15), 0, 1)
+            dm = cv2.applyColorMap((255 - np.nan_to_num(zn, nan=1) * 255).astype(np.uint8), cv2.COLORMAP_TURBO)
+            dm[~np.isfinite(Z)] = (40, 40, 40)
+            cyx = (Z.shape[1] // 2, Z.shape[0] // 2)
+            cv2.drawMarker(dm, cyx, (255, 255, 255), cv2.MARKER_CROSS, 8, 1)
+            panel(img, 860, 40, pw, ph, dm, "depth map from SGBM (red 0.15 m ... blue 0.55 m)")
+        side_view(img, 20, 320, 760, 380, truth.terrain, truth.half, x, gear_h, rec.pts, est_c, true_c, cfg)
+        cv2.circle(img, (int(20 + 0.45 * 500 + MTF_AHEAD * 500), int(320 + 380 - 40 - (gear_h + MTF_UP) * 500)), 4, GREEN, -1)
         x1 = 800
-        text(img, f"{'PX4 SITL' if a.px4 else 'Python vehicle'}  |  {cfg['mode']} mode", (x1, 445), .65)
-        text(img, f"state  {r.state} / {r.phase}", (x1, 480), .6, DIM)
-        text(img, f"x along course   {x:5.2f} m   ({truth.terrain.label(x)})", (x1, 510), .55)
-        text(img, f"vision clearance {est_c * 100 if math.isfinite(est_c) else float('nan'):5.1f} cm", (x1, 545), .65, ORANGE, 2)
-        text(img, f"true clearance   {true_c * 100:5.1f} cm", (x1, 575), .65, BLUE, 2)
-        text(img, f"target {r.target_m * 100:4.1f} cm   floor {cfg['failsafe_floor_m'] * 100:.1f} cm", (x1, 605), .55, DIM)
-        # trace of the last 20 s
-        tr = np.array(trace[-int(20 * a.rate):])
-        gx0, gy0, gw, gh = x1, 620, 450, 80
+        fmt = lambda v: f"{v * 100:5.1f} cm" if v is not None and math.isfinite(v) else "  ---  "
+        text(img, f"{'PX4 SITL' if a.px4 else 'Python vehicle'} | {cfg['mode']} mode | {a.terrain}", (x1, 340), .6)
+        text(img, f"state {r.state} / {r.phase}", (x1, 368), .5, DIM)
+        text(img, f"x {x:4.2f} m  ({truth.terrain.label(x).strip()})", (x1, 392), .5, DIM)
+        text(img, f"vision clearance    {fmt(est_c)}", (x1, 428), .62, ORANGE, 2)
+        text(img, f"IR ToF (MTF-01)     {fmt(tof_c)}", (x1, 458), .62, GREEN, 2)
+        text(img, f"true clearance      {fmt(true_c)}", (x1, 488), .62, BLUE, 2)
+        text(img, f"IR raw range {tof_range * 100:5.1f} cm under its own spot (logged only)", (x1, 512), .42, DIM)
+        text(img, f"depth at image centre {zc * 100:5.1f} cm   target {r.target_m * 100:.0f} cm", (x1, 534), .45, DIM)
+        text(img, f"stereo points {0 if rec.pts is None else len(rec.pts):5d}   valid pixels {rec.valid_fraction * 100:3.0f} %", (x1, 556), .45, DIM)
+        tr = np.array(trace[-int(20 * a.rate):], dtype=float)
+        gx0, gy0, gw, gh = x1, 572, 460, 128
         cv2.rectangle(img, (gx0, gy0), (gx0 + gw, gy0 + gh), (52, 44, 36), -1)
         if len(tr) > 1:
             tt = (tr[:, 0] - tr[-1, 0] + 20) / 20 * gw
 
             def yy(v):
                 return gy0 + gh - np.clip(np.nan_to_num(v, nan=0) / 0.4 * gh, 0, gh)
-            for col, idx in ((BLUE, 2), (ORANGE, 1), (DIM, 3)):
+            for col, idx in ((DIM, 3), (BLUE, 2), (GREEN, 4), (ORANGE, 1)):
                 p = np.column_stack([gx0 + tt, yy(tr[:, idx])]).astype(np.int32)
                 cv2.polylines(img, [p], False, col, 1, cv2.LINE_AA)
-        text(img, "clearance, last 20 s (0-40 cm)", (gx0 + 4, gy0 + 14), .42, DIM)
+        text(img, "last 20 s, 0-40 cm: vision / IR ToF / truth / target", (gx0 + 4, gy0 + 14), .4, DIM)
         vw.write(img)
         if live:
             live.push(img)

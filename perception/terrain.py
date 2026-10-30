@@ -164,11 +164,18 @@ class TerrainMap:
         clearance = self.g - s_fp
 
         # 4) step ahead: first mapped bin beyond the footprint front that differs by > threshold
+        # Up-steps take priority over drops: an obstacle behind a drop must not be hidden by it.
         step, dist = 0.0, math.inf
-        for k in range(k1 + 1, max(keys) + 1):
-            if k in self.map and abs(self.map[k] - s_fp) > self.step_thr:
-                step, dist = self.map[k] - s_fp, (k + 0.5) * self.bin - x_world
-                break
+        ahead = [k for k in range(k1 + 1, max(keys) + 1) if k in self.map]
+        ups = [k for k in ahead if self.map[k] - s_fp > self.step_thr]
+        if ups:
+            k = ups[0]
+            top = max(self.map[j] for j in range(k, k + 11) if j in self.map)
+            step, dist = top - s_fp, (k + 0.5) * self.bin - x_world
+        else:
+            downs = [k for k in ahead if s_fp - self.map[k] > self.step_thr]
+            if downs:
+                step, dist = self.map[downs[0]] - s_fp, (downs[0] + 0.5) * self.bin - x_world
 
         # 5) slope of the nearest visible surface (where the drone is about to be)
         near = xa < xa.min() + 0.06
