@@ -41,7 +41,11 @@ class SimVehicle:
     def start_offboard(self): self._offboard = True
     def send_velocity_ned(self, vx, vy, vz): self.cmd = np.array([vx, vy, vz])
     def send_distance_sensor(self, est: ClearanceEstimate): self.distance_msgs += 1
-    def land(self): self._landing = True
+    def land(self):
+        self._landing = True
+        self._offboard = False                # PX4 switches to AUTO.LAND
+
+    def in_land_mode(self): return self._landing
 
     def step(self):
         if self._landing:
@@ -61,4 +65,6 @@ class SimVehicle:
                 self._armed = False
         self.t += self.dt
         if self.pilot_takeover_at is not None and self.t >= self.pilot_takeover_at:
-            self._offboard = False
+            self._offboard = False            # pilot flips to Position: hover in place
+            self._landing = False
+            self.cmd = np.zeros(3)

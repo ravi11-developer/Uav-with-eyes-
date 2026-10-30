@@ -15,7 +15,7 @@ def attitude_matrix(roll: float = 0.0, pitch: float = 0.0) -> np.ndarray:
     (+pitch = nose up, +roll = right side down). Yaw is not needed (level frame is yaw-free)."""
     cp, sp, cr, sr = math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
     Ry = np.array([[cp, 0, -sp], [0, 1, 0], [sp, 0, cp]])
-    Rx = np.array([[1, 0, 0], [0, cr, sr], [0, -sr, cr]])
+    Rx = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])      # +roll: body-left axis tilts up
     return Ry @ Rx
 
 

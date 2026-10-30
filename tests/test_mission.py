@@ -90,3 +90,59 @@ def test_rc_override_aborts():
     m = Mission(cfg, veh, src)
     assert m.run() == "ABORT"
     assert any("RC override" in e for e in m.events)
+
+
+# --- regressions from the independent review (C1) ---
+
+class DeadVision:
+    """A camera that never produces a valid estimate."""
+
+    def update(self, attitude_rpy, position_ned):
+        from clearance_sources.base import ClearanceEstimate
+        return ClearanceEstimate.invalid(0.0)
+
+
+def test_blind_takeoff_does_not_climb_to_the_ceiling():
+    cfg = load_config("20cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    m = Mission(cfg, veh, DeadVision())
+    assert m.run() == "DONE"
+    assert max(-r.z for r in m.log) < 0.6               # cap 0.4 m + climb momentum; review found 7.94 m
+    assert any("no lift-off / no vision" in e for e in m.events)
+
+
+def test_pilot_override_during_land_is_respected():
+    cfg = load_config("20cm")
+    veh = SimVehicle(dt=0.05)
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, dropout=[(0.3, 9.0)])   # vision lost -> LAND
+    m = Mission(cfg, veh, src)
+    orig_land = veh.land
+
+    def land_then_pilot_takes_over():
+        orig_land()
+        if veh.pilot_takeover_at is None:
+            veh.pilot_takeover_at = veh.t + 0.5
+    veh.land = land_then_pilot_takes_over
+    assert m.run() == "ABORT"
+    assert any("pilot left LAND" in e for e in m.events)
+    assert veh.armed() and not veh.in_land_mode()       # the mission did not force LAND back
+
+
+def test_pilot_override_during_takeoff_is_respected():
+    cfg = load_config("20cm")
+    veh = SimVehicle(dt=0.05)
+    veh.pilot_takeover_at = 1.0
+    assert Mission(cfg, veh, DeadVision()).run() == "ABORT"
+
+
+def test_no_slope_feedforward_descent_at_a_down_step():
+    from clearance_sources.base import ClearanceEstimate
+    from flight.controller import ClearanceController
+    cfg = load_config("10cm")
+    c = ClearanceController(cfg)
+    # On the box top at setpoint; the nearest visible surface is the steep drop ahead.
+    est = ClearanceEstimate(0.0, 0.10, 0.0, -0.15, 0.13, -0.6, True, 1000)
+    cmd = c.update(est, 0.05)
+    assert cmd.vz <= 0.005                              # no descent command while still over the box
+    up = ClearanceEstimate(0.0, 0.10, 0.0, 0.0, float("inf"), math.radians(25), True, 1000)
+    assert c.update(up, 0.05).vz < -0.04                # uphill ramp: feed-forward climbs

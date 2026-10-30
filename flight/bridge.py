@@ -2,7 +2,11 @@
 
 - Reads ATTITUDE, LOCAL_POSITION_NED, HEARTBEAT (mode/armed) in a background thread.
 - Sends DISTANCE_SENSOR (vision clearance, downward) at the control rate (>= 10 Hz).
-- Sends offboard velocity setpoints (SET_POSITION_TARGET_LOCAL_NED, velocity only, yaw 0).
+- Sends offboard velocity setpoints (SET_POSITION_TARGET_LOCAL_NED, velocity only, yaw held).
+
+Course frame: positions and velocities in the Vehicle interface are NED rotated by the heading
+the drone had when it was armed, so x = along the course wherever the drone is pointed (the
+fake course and the terrain map run along x). Place the drone on the start line facing the course.
 - Implements the flight.mission.Vehicle interface.
 
 Connection strings:
@@ -53,6 +57,15 @@ class MavlinkBridge:
         (HIL_STATE_QUATERNION) instead of the EKF. The fake clearance must be computed from the
         true height, like a camera would see it; the baro-based EKF height drifts by +-15 cm."""
         self.m = mavutil.mavlink_connection(url, source_system=source_system)
+        # The heartbeat thread and the control loop both send: serialise every packet
+        # (all pymavlink *_send calls go through mav.send).
+        self._tx = threading.Lock()
+        _send = self.m.mav.send
+
+        def locked_send(*args, **kwargs):
+            with self._tx:
+                return _send(*args, **kwargs)
+        self.m.mav.send = locked_send
         hb = self.m.wait_heartbeat(timeout=heartbeat_timeout_s)
         if hb is None:
             raise TimeoutError(f"no PX4 heartbeat on {url}")
@@ -64,6 +77,7 @@ class MavlinkBridge:
         self._armed = False
         self._custom_mode = 0
         self._origin = None              # local NED at arming: course origin, gear on the ground
+        self._yaw0 = 0.0                 # heading at arming: course direction
         self.ground_truth = ground_truth
         self._truth = None               # (lat_deg, lon_deg, alt_m) from the simulator
         self._t_start = time.monotonic()
@@ -107,10 +121,13 @@ class MavlinkBridge:
                     self._pos = (msg.x, msg.y, msg.z)
                     self._pos_t = time.monotonic()
                 elif typ == "HEARTBEAT" and msg.get_srcSystem() == self.m.target_system \
-                        and msg.type != mavutil.mavlink.MAV_TYPE_GCS:
+                        and msg.get_srcComponent() == mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1 \
+                        and msg.autopilot != mavutil.mavlink.MAV_AUTOPILOT_INVALID:
+                    # Only the autopilot's own heartbeat carries armed/mode (pymavlink leaves
+                    # target_component at 0 = broadcast, so it can't be used as the filter).
                     armed = bool(msg.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
                     if armed and not self._armed and self._origin is None:
-                        self._origin = self._current()   # armed by the pilot (RC)
+                        self._set_origin()               # armed by the pilot (RC)
                     if not armed and self._armed:
                         self._origin = None
                     self._armed = armed
@@ -148,8 +165,20 @@ class MavlinkBridge:
             return self._truth
         return self._pos
 
+    def _set_origin(self):
+        """Call with the lock held."""
+        self._origin = self._current()
+        self._yaw0 = self._att[2]
+
+    def position_age(self) -> float:
+        """Seconds since the last LOCAL_POSITION_NED (the mission hovers if this grows)."""
+        if self.ground_truth:
+            return 0.0
+        return time.monotonic() - self._pos_t if self._pos_t else math.inf
+
     def position_ned(self):
-        """Local NED relative to where the drone was armed (course origin, gear on the ground)."""
+        """Course-frame position (x along the heading at arming, y right, z down) relative to
+        where the drone was armed (course origin, gear on the ground)."""
         with self._lock:
             origin = self._origin
             pos = self._current() if origin is not None else None
@@ -157,10 +186,18 @@ class MavlinkBridge:
             return (0.0, 0.0, 0.0)
         if self.ground_truth:                       # flat-earth lat/lon/alt -> NED metres
             lat0 = math.radians(origin[0])
-            return ((pos[0] - origin[0]) * 111_320.0,
-                    (pos[1] - origin[1]) * 111_320.0 * math.cos(lat0),
-                    -(pos[2] - origin[2]))
-        return tuple(p - o for p, o in zip(pos, origin))
+            n, e, d = ((pos[0] - origin[0]) * 111_320.0,
+                       (pos[1] - origin[1]) * 111_320.0 * math.cos(lat0),
+                       -(pos[2] - origin[2]))
+        else:
+            n, e, d = (p - o for p, o in zip(pos, origin))
+        c, s = math.cos(self._yaw0), math.sin(self._yaw0)
+        return (c * n + s * e, -s * n + c * e, d)
+
+    def in_land_mode(self) -> bool:
+        with self._lock:
+            cm = self._custom_mode
+        return px4_main_mode(cm) == PX4_MAIN_MODE_AUTO and (cm >> 24) & 0xFF == PX4_SUB_MODE_AUTO_LAND
 
     def armed(self) -> bool:
         with self._lock:
@@ -172,7 +209,7 @@ class MavlinkBridge:
 
     def arm(self, retries: int = 10) -> None:
         with self._lock:
-            self._origin = self._current()
+            self._set_origin()
         for _ in range(retries):
             # Stream setpoints first: PX4 refuses to arm in OFFBOARD without them
             # (e.g. after a companion crash left the vehicle in OFFBOARD).
@@ -212,10 +249,12 @@ class MavlinkBridge:
         raise RuntimeError("PX4 refused OFFBOARD")
 
     def send_velocity_ned(self, vx: float, vy: float, vz: float) -> None:
+        """Velocity in the course frame (x along the course, z down); heading held at the arming yaw."""
+        c, s = math.cos(self._yaw0), math.sin(self._yaw0)
         self.m.mav.set_position_target_local_ned_send(
             int((time.monotonic() - self._t_start) * 1000), self.m.target_system, self.m.target_component,
             mavutil.mavlink.MAV_FRAME_LOCAL_NED, VEL_ONLY_MASK,
-            0, 0, 0, vx, vy, vz, 0, 0, 0, 0.0, 0)
+            0, 0, 0, c * vx - s * vy, s * vx + c * vy, vz, 0, 0, 0, self._yaw0, 0)
 
     def send_distance_sensor(self, est: ClearanceEstimate) -> None:
         """Vision clearance as a downward range sensor. Invalid estimates are not sent,

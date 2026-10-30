@@ -69,9 +69,12 @@ class ClearanceController:
         if not est.valid or math.isnan(est.clearance_m):
             return Command(0.0, 0.0, "HOLD", self.sp)          # mission handles the timeout
         cmd = self._update(est, dt, forward)
-        if cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad):
-            # Slope feed-forward: on a ramp the surface rises v*tan(slope) under the moving drone.
-            up = -cmd.vz + cmd.vx * math.tan(max(-0.6, min(0.6, est.slope_rad)))
+        if (cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad) and est.slope_rad > 0
+                and est.step_ahead_m >= 0):
+            # Slope feed-forward, uphill only: on a ramp the surface rises v*tan(slope) under the moving
+            # drone. Never downhill: the slope is fitted to the nearest *visible* surface (~0.12 m ahead),
+            # which at a down-step edge is steep while the footprint is still over the box top.
+            up = -cmd.vz + cmd.vx * math.tan(min(0.6, est.slope_rad))
             cmd.vz = -self._clamp_up(up)
         return cmd
 

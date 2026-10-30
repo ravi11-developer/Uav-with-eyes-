@@ -47,3 +47,18 @@ def test_attitude_levelling():
     # Ignoring the attitude tilts the floor: the median error grows well beyond the levelled one.
     bad = DepthEstimator(cfg).compute(out["left"], out["right"])
     assert abs(np.median(bad.points_level[:, 2]) + 0.10) > 0.005
+
+
+def test_attitude_sign_conventions():
+    """FRD attitude: +roll = right side down (body-left axis tilts up), +pitch = nose up."""
+    from perception.geometry import attitude_matrix
+    assert (attitude_matrix(roll=0.1) @ np.array([0, 1, 0]))[2] == pytest.approx(np.sin(0.1))
+    assert (attitude_matrix(pitch=0.1) @ np.array([1, 0, 0]))[2] == pytest.approx(np.sin(0.1))
+
+
+def test_roll_levelling():
+    cfg = load_config("10cm")
+    roll = np.radians(5)
+    out = StereoRenderer(StereoRig.from_config(cfg), seed=8).render(Terrain.named("flat"), 0.0, 0.10, roll=roll)
+    res = DepthEstimator(cfg).compute(out["left"], out["right"], roll=roll)
+    assert np.median(res.points_level[:, 2]) == pytest.approx(-0.10, abs=0.003)
