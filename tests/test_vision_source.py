@@ -80,3 +80,17 @@ def test_step_flag_and_vision_loss():
         clk.t = 2.0 + k * 0.1
         e = vs.update((0, 0, 0), (x, 0, -0.20))
     assert not e.valid and math.isnan(e.clearance_m)  # vision lost after the 0.5 s timeout
+
+
+def test_untextured_view_is_not_trusted():
+    """B7 failure case: plain grey surface, no dots -> SGBM garbage must not be reported as valid."""
+    cfg = load_config("10cm")
+    clk = Clock()
+    vs = VisionSource(cfg, terrain="flat", clock=clk, texture="none", ir_dots=False)
+    for i in range(12):
+        clk.t = i * 0.1
+        e = vs.update((0, 0, 0), (0.1 * i * 0.1, 0, -0.10))
+    assert vs.rejected_frames == 12 and not e.valid
+    ok = VisionSource(cfg, terrain="flat", clock=clk, texture="none", ir_dots=True)   # projector fixes it
+    e = ok.update((0, 0, 0), (0, 0, -0.10))
+    assert e.valid and ok.rejected_frames == 0 and abs(e.clearance_m - 0.10) < 0.01

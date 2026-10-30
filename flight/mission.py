@@ -34,6 +34,7 @@ class Vehicle(Protocol):
     def send_velocity_ned(self, vx: float, vy: float, vz: float) -> None: ...
     def send_distance_sensor(self, est: ClearanceEstimate) -> None: ...
     def land(self) -> None: ...
+    def in_land_mode(self) -> bool: ...
     def step(self) -> None: ...          # wait one control period (real time or sim time)
 
 
@@ -60,6 +61,7 @@ class Mission:
     takeoff_clearance_m: float = 0.04       # lift-off detected above this
     takeoff_speed_mps: float = 0.4
     takeoff_timeout_s: float = 20.0
+    takeoff_max_height_m: float = 0.40      # blind climb limit (no valid vision yet): then hover until timeout
     max_time_s: float = 300.0
     pilot_starts: bool = False              # real drone: pilot arms + flips to OFFBOARD on the RC
     state: str = "TAKEOFF"
@@ -72,6 +74,8 @@ class Mission:
         self.timeout = self.cfg["vision_timeout_s"]
         self._last_valid_t = None
         self._t0 = None
+        self._land_t = None
+        self._land_confirmed = False
 
     def _event(self, t, msg):
         self.events.append(f"{t - (self._t0 if self._t0 is not None else t):7.2f}s {msg}")
@@ -105,10 +109,21 @@ class Mission:
             self._last_valid_t = t
         lost_for = math.inf if self._last_valid_t is None else t - self._last_valid_t
 
-        if self.state not in ("LAND", "DONE", "TAKEOFF") and not v.in_offboard():
+        if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END") and not v.in_offboard():
             self._event(t, "pilot left OFFBOARD (RC override) -> ABORT")
             self.state = "ABORT"
             return
+        if self.state == "LAND" and v.armed() and not v.in_land_mode():
+            # LAND is sent only until PX4 confirms it. Any other mode after that means the pilot
+            # switched modes to take over: never force LAND back on them.
+            if self._land_confirmed:
+                self._event(t, "pilot left LAND (RC override) -> ABORT")
+                self.state = "ABORT"
+                return
+            if self._land_t is not None and t - self._land_t > 3.0:
+                self._event(t, "PX4 did not enter LAND in 3 s -> ABORT (pilot: land manually)")
+                self.state = "ABORT"
+                return
         if t - self._t0 > self.max_time_s and self.state not in ("LAND", "DONE"):
             self._event(t, "mission timeout -> LAND")
             self.state = "LAND"
@@ -119,6 +134,9 @@ class Mission:
         if self.state == "TAKEOFF":
             # PX4 only starts an offboard takeoff for a climb setpoint faster than 0.3 m/s.
             vz = -self.takeoff_speed_mps
+            if -pos[2] > self.takeoff_max_height_m:
+                vz = 0.0                     # no valid vision yet: do not climb blind (ceiling!)
+                phase = "TAKEOFF_HOLD"
             if est.valid and est.clearance_m > self.takeoff_clearance_m:
                 self.state = "CLIMB"
                 self._event(t, "airborne -> CLIMB")
@@ -131,6 +149,8 @@ class Mission:
                 self.state = "LAND"
             elif lost_for > self.timeout or not est.valid:
                 phase = "VISION_LOST_HOVER"
+            elif getattr(v, "position_age", lambda: 0.0)() > self.timeout:
+                phase = "POSITION_STALE_HOVER"       # no EKF position: the terrain map has no x
             else:
                 cmd = self.ctrl.update(est, self.dt, forward=self.state == "FOLLOW")
                 vx, vz, phase, target = cmd.vx, cmd.vz, cmd.phase, cmd.target_m
@@ -143,7 +163,12 @@ class Mission:
         elif self.state == "END":
             self.state = "LAND"
         elif self.state == "LAND":
-            v.land()
+            if self._land_t is None:
+                self._land_t = t
+            if v.in_land_mode():
+                self._land_confirmed = True
+            elif not self._land_confirmed:
+                v.land()                     # (re)send only until PX4 confirms LAND
             if not v.armed():
                 self.state = "DONE"
                 self._event(t, "landed + disarmed -> DONE")

@@ -6,6 +6,7 @@ Output is a velocity command in NED: vx forward (+north), vz (+down).
 - Look-ahead: the vision step flag lets the drone climb before an up-step reaches
   the footprint (climb_while_moving, 20 cm mode) or stop, climb, then go
   (stop_climb_go, 10/15 cm modes). Down-steps use feedback only (always safe).
+- Slope feed-forward: v * tan(slope) so a ramp is followed without lag.
 - Floor failsafe: below failsafe_floor -> stop forward and climb at max rate.
 """
 from __future__ import annotations
@@ -67,6 +68,17 @@ class ClearanceController:
     def update(self, est: ClearanceEstimate, dt: float, forward: bool = True) -> Command:
         if not est.valid or math.isnan(est.clearance_m):
             return Command(0.0, 0.0, "HOLD", self.sp)          # mission handles the timeout
+        cmd = self._update(est, dt, forward)
+        if (cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad) and est.slope_rad > 0
+                and est.step_ahead_m >= 0):
+            # Slope feed-forward, uphill only: on a ramp the surface rises v*tan(slope) under the moving
+            # drone. Never downhill: the slope is fitted to the nearest *visible* surface (~0.12 m ahead),
+            # which at a down-step edge is steep while the footprint is still over the box top.
+            up = -cmd.vz + cmd.vx * math.tan(min(0.6, est.slope_rad))
+            cmd.vz = -self._clamp_up(up)
+        return cmd
+
+    def _update(self, est: ClearanceEstimate, dt: float, forward: bool) -> Command:
         v = self.v if forward else 0.0
         if est.clearance_m < self.floor:
             self.phase = "FLOOR"
