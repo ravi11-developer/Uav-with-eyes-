@@ -25,9 +25,10 @@ def fly(mode, terrain="course", end_x=6.2, seed=1, **src_kw):
     return cfg, m, result, truth, states, veh
 
 
+@pytest.mark.parametrize("seed", [1, 2, 3])
 @pytest.mark.parametrize("mode", ["20cm", "15cm", "10cm"])
-def test_full_course_no_floor_violation(mode):
-    cfg, m, result, truth, states, veh = fly(mode)
+def test_full_course_no_floor_violation(mode, seed):
+    cfg, m, result, truth, states, veh = fly(mode, seed=seed)
     assert result == "DONE", m.events
     follow = states == "FOLLOW"
     assert truth[follow].min() >= cfg["failsafe_floor_m"], \
@@ -39,10 +40,22 @@ def test_full_course_no_floor_violation(mode):
 
 @pytest.mark.parametrize("mode", ["20cm", "10cm"])
 def test_flat_tracking_rmse(mode):
+    # Includes the PX4-like drifting vz bias (sim_vehicle) that the I term must cancel.
     cfg, m, result, truth, states, _ = fly(mode, terrain="flat", end_x=3.0)
     follow = states == "FOLLOW"
     rmse = float(np.sqrt(np.mean((truth[follow] - cfg["setpoint_m"]) ** 2)))
     assert rmse < 0.01, rmse
+
+
+def test_integrator_cancels_constant_bias():
+    cfg = load_config("10cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    veh.vz_bias = 0.06                                  # PX4 sinks 6 cm/s faster than commanded
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.0)
+    m = Mission(cfg, veh, src, course_end_x=3.0)
+    assert m.run() == "DONE"
+    late = [-r.z for r in m.log if r.state == "FOLLOW"][-40:]
+    assert np.mean(late) == pytest.approx(0.10, abs=0.005)
 
 
 def test_stop_climb_go_stops_before_box():
@@ -51,6 +64,8 @@ def test_stop_climb_go_stops_before_box():
     assert "STOP_CLIMB" in phases and "GO_OVER" in phases
     stop_x = [r.x for r in m.log if r.phase == "STOP_CLIMB"]
     assert max(stop_x) < 1.0 - 0.12                     # footprint never reached the box while stopped
+    on_box = [r for r in m.log if 1.15 < r.x < 1.35 and r.state == "FOLLOW"]
+    assert np.mean([-r.z - 0.20 for r in on_box]) == pytest.approx(0.10, abs=0.02)
     assert truth[states == "FOLLOW"].min() >= cfg["failsafe_floor_m"]
 
 

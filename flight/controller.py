@@ -1,7 +1,8 @@
 """A4: terrain-clearance controller.
 
 Output is a velocity command in NED: vx forward (+north), vz (+down).
-- Feedback: PID on clearance error (+ means too low -> climb).
+- Feedback: PID on clearance error (+ means too low -> climb). The I term is sized to
+  cancel PX4's vertical-velocity bias (baro EKF drift), see __init__.
 - Look-ahead: the vision step flag lets the drone climb before an up-step reaches
   the footprint (climb_while_moving, 20 cm mode) or stop, climb, then go
   (stop_climb_go, 10/15 cm modes). Down-steps use feedback only (always safe).
@@ -25,7 +26,7 @@ class Command:
 
 class ClearanceController:
     def __init__(self, cfg: dict, margin_m: float = 0.04, step_min_m: float = 0.02,
-                 climb_tol_m: float = 0.01):
+                 climb_tol_m: float = 0.01, max_bias_mps: float = 0.12):
         self.cfg = cfg
         g = cfg["gains"]
         self.kp, self.ki, self.kd, self.kff = g["kp"], g["ki"], g["kd"], g.get("kff", 0.0)
@@ -39,6 +40,11 @@ class ClearanceController:
         self.margin = margin_m          # be at the new height this far before the edge
         self.step_min = step_min_m
         self.climb_tol = climb_tol_m
+        # The integral term cancels PX4's vertical-velocity bias: PX4 tracks our velocity
+        # setpoint against its baro-based EKF, which drifts (measured in SITL: up to 6.6 cm/s).
+        self.i_max = max_bias_mps / self.ki if self.ki > 0 else 0.0
+        self.i_band = 0.03
+        self.no_step_ticks = 0
         self.reset()
 
     def reset(self):
@@ -46,11 +52,13 @@ class ClearanceController:
         self.phase = "FOLLOW"
         self.hold_target = self.sp
         self.hold_step = 0.0
+        self.no_step_ticks = 0
 
     def _pid(self, target: float, est: ClearanceEstimate, dt: float) -> float:
         """Return upward velocity (m/s) from the clearance error."""
         err = target - est.clearance_m
-        self.integral = max(-0.05, min(0.05, self.integral + err * dt))
+        if abs(err) < self.i_band:          # anti-windup: integrate only near the target
+            self.integral = max(-self.i_max, min(self.i_max, self.integral + err * dt))
         return self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
 
     def _clamp_up(self, up: float) -> float:
@@ -62,7 +70,6 @@ class ClearanceController:
         v = self.v if forward else 0.0
         if est.clearance_m < self.floor:
             self.phase = "FLOOR"
-            self.integral = 0.0
             return Command(0.0, -self.max_up, "FLOOR", self.sp)
         if self.phase == "FLOOR":
             self.phase = "FOLLOW"
@@ -93,26 +100,29 @@ class ClearanceController:
         return Command(v, -self._clamp_up(up), "PRECLIMB", target)
 
     def _stop_climb_go(self, est, dt, v, up_step, gap) -> Command:
+        """Stop before an up-step, climb to setpoint + step, then fly over it.
+
+        The step height is always relative to the surface currently under the footprint,
+        so the hold target is refreshed from every new estimate (a stale value is wrong as
+        soon as the surface under the drone changes, e.g. leaving the previous box)."""
         stop_gap = self.margin + 0.02
         if self.phase == "FOLLOW" and up_step and gap <= stop_gap + v * 0.5:
             self.phase = "STOP_CLIMB"
-            self.hold_step = est.step_ahead_m
-            self.hold_target = self.sp + est.step_ahead_m
-        if self.phase == "STOP_CLIMB":
-            if up_step and est.step_ahead_m > self.hold_step + self.step_min:   # taller than first seen
+            self.no_step_ticks = 0
+        if self.phase in ("STOP_CLIMB", "GO_OVER"):
+            if up_step:
+                self.no_step_ticks = 0
                 self.hold_step = est.step_ahead_m
                 self.hold_target = self.sp + est.step_ahead_m
-            up = self._pid(self.hold_target, est, dt)
-            if est.clearance_m >= self.hold_target - self.climb_tol:
-                self.phase = "GO_OVER"
-            return Command(0.0, -self._clamp_up(up), "STOP_CLIMB", self.hold_target)
-        if self.phase == "GO_OVER":
-            # Hold the raised height (relative to the lower floor) until the box is under us.
-            if est.clearance_m < self.hold_target - self.hold_step / 2:
+            else:
+                self.no_step_ticks += 1
+            if self.no_step_ticks >= 3:            # step is now under the footprint (or gone)
                 self.phase = "FOLLOW"
-                self.integral = 0.0
             else:
                 up = self._pid(self.hold_target, est, dt)
-                return Command(v, -self._clamp_up(up), "GO_OVER", self.hold_target)
+                if self.phase == "STOP_CLIMB" and est.clearance_m >= self.hold_target - self.climb_tol:
+                    self.phase = "GO_OVER"
+                vx = v if self.phase == "GO_OVER" else 0.0
+                return Command(vx, -self._clamp_up(up), self.phase, self.hold_target)
         up = self._pid(self.sp, est, dt)
         return Command(v, -self._clamp_up(up), "FOLLOW", self.sp)

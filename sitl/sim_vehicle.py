@@ -1,7 +1,7 @@
 """Fast Python vehicle model for closed-loop tests without PX4.
 
 Velocity setpoints are tracked with a first-order lag (like PX4's velocity loop),
-plus a small random height wobble. Time is simulated, so a full course takes
+plus a drifting vertical-velocity bias (PX4's baro EKF) and a small random height wobble. Time is simulated, so a full course takes
 well under a second of CPU.
 """
 from __future__ import annotations
@@ -13,7 +13,8 @@ from clearance_sources.base import ClearanceEstimate
 
 class SimVehicle:
     def __init__(self, dt: float = 0.05, tau_xy: float = 0.4, tau_z: float = 0.3,
-                 wobble_m: float = 0.003, seed: int = 1, start_x: float = 0.0):
+                 wobble_m: float = 0.003, seed: int = 1, start_x: float = 0.0,
+                 vz_bias_std: float = 0.04, vz_bias_tau: float = 10.0):
         self.dt, self.tau_xy, self.tau_z, self.wobble = dt, tau_xy, tau_z, wobble_m
         self.rng = np.random.default_rng(seed)
         self.t = 0.0
@@ -25,6 +26,10 @@ class SimVehicle:
         self._landing = False
         self.pilot_takeover_at = None       # sim time at which RC override happens
         self.distance_msgs = 0
+        # PX4 tracks vz against its baro EKF, which drifts: model the true-vs-commanded vz error
+        # as an Ornstein-Uhlenbeck process (SITL measured up to +-6.6 cm/s).
+        self.vz_bias_std, self.vz_bias_tau = vz_bias_std, vz_bias_tau
+        self.vz_bias = float(self.rng.normal(0, vz_bias_std)) if vz_bias_std > 0 else 0.0
 
     # Vehicle interface
     def time(self): return self.t
@@ -41,8 +46,12 @@ class SimVehicle:
     def step(self):
         if self._landing:
             self.cmd = np.array([0.0, 0.0, 0.3])
+        if self.vz_bias_std > 0:
+            self.vz_bias += (-self.vz_bias / self.vz_bias_tau * self.dt
+                             + self.vz_bias_std * np.sqrt(2 * self.dt / self.vz_bias_tau) * self.rng.normal())
+        target = self.cmd + np.array([0.0, 0.0, self.vz_bias if self._armed and not self._landing else 0.0])
         a = np.array([self.dt / self.tau_xy] * 2 + [self.dt / self.tau_z])
-        self.v += a * (self.cmd - self.v)
+        self.v += a * (target - self.v)
         self.p += self.v * self.dt
         self.p[2] += self.rng.normal(0, self.wobble) * np.sqrt(self.dt)
         if self.p[2] > 0:                     # floor (home ground) at z = 0

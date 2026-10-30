@@ -58,6 +58,8 @@ class Mission:
     source: ClearanceSource
     course_end_x: float = 6.2
     takeoff_clearance_m: float = 0.04       # lift-off detected above this
+    takeoff_speed_mps: float = 0.4
+    takeoff_timeout_s: float = 20.0
     max_time_s: float = 300.0
     pilot_starts: bool = False              # real drone: pilot arms + flips to OFFBOARD on the RC
     state: str = "TAKEOFF"
@@ -72,7 +74,7 @@ class Mission:
         self._t0 = None
 
     def _event(self, t, msg):
-        self.events.append(f"{t:7.2f}s {msg}")
+        self.events.append(f"{t - (self._t0 if self._t0 is not None else t):7.2f}s {msg}")
 
     def run(self) -> str:
         v = self.vehicle
@@ -115,12 +117,13 @@ class Mission:
         phase = "-"
         target = self.cfg["setpoint_m"]
         if self.state == "TAKEOFF":
-            vz = -0.3 * self.cfg["max_climb_rate_mps"] / 0.25
+            # PX4 only starts an offboard takeoff for a climb setpoint faster than 0.3 m/s.
+            vz = -self.takeoff_speed_mps
             if est.valid and est.clearance_m > self.takeoff_clearance_m:
                 self.state = "CLIMB"
                 self._event(t, "airborne -> CLIMB")
-            elif t - self._t0 > 15:
-                self._event(t, "no lift-off / no vision in 15 s -> LAND")
+            elif t - self._t0 > self.takeoff_timeout_s:
+                self._event(t, f"no lift-off / no vision in {self.takeoff_timeout_s:.0f} s -> LAND")
                 self.state = "LAND"
         elif self.state in ("CLIMB", "FOLLOW"):
             if lost_for > 4 * self.timeout:
