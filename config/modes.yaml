@@ -1,0 +1,33 @@
+# One switch between the two clearance modes. Same hardware, only these values change.
+mode: 20cm                 # 20cm | 10cm  (test order: 20 -> 15 -> 10)
+clearance_source: fake     # fake (SITL fake terrain) | vision (stereo pipeline)
+camera_source: simulated   # simulated (sim/stereo_renderer) | real (Arducam Camarray)
+
+common:
+  rate_hz: 20              # control + DISTANCE_SENSOR rate (>= 10 Hz)
+  vision_timeout_s: 0.5    # no valid estimate for this long -> hover
+  max_climb_rate_mps: 0.25
+  max_descent_rate_mps: 0.15
+
+modes:
+  20cm:
+    setpoint_m: 0.20
+    failsafe_floor_m: 0.10
+    step_strategy: climb_while_moving
+    ransac_inlier_m: 0.012
+    forward_speed_mps: 0.20
+    gains: {kp: 1.2, ki: 0.15, kd: 0.25, kff: 0.8}
+  15cm:
+    setpoint_m: 0.15
+    failsafe_floor_m: 0.075
+    step_strategy: stop_climb_go
+    ransac_inlier_m: 0.010
+    forward_speed_mps: 0.15
+    gains: {kp: 1.2, ki: 0.15, kd: 0.25, kff: 0.8}
+  10cm:
+    setpoint_m: 0.10
+    failsafe_floor_m: 0.05
+    step_strategy: stop_climb_go
+    ransac_inlier_m: 0.008
+    forward_speed_mps: 0.10
+    gains: {kp: 1.0, ki: 0.10, kd: 0.25, kff: 0.0}  # kff unused: stop-climb-go

@@ -1,0 +1,19 @@
+# Physical geometry of the real drone (exact parts: CHAT_SUMMARY.md section 3). SI units.
+camera:
+  model: Arducam B0266 (2x OV9281 1MP global shutter, M12 lens, no IR-cut)
+  tilt_deg: 60.0                  # below horizontal
+  height_above_gear_bottom_m: 0.12
+  offset_ahead_of_centre_m: 0.10
+  focus_distance_m: 0.30          # lock M12 focus here (DoF ~0.18-0.84 m)
+stereo:
+  baseline_m: 0.060
+  image_width: 1280
+  image_height: 800
+  hfov_deg: 75.0
+  working_width: 320              # SGBM runs at this width
+  num_disparities: 64             # at 320 px -> min range ~0.195 m (128 at 640 px)
+footprint_half_length_m: 0.12
+landing_gear_height_m: 0.12
+sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4-30 cm)
+  mount_height_above_gear_bottom_m: 0.07
+ir_projector_nm: 850
