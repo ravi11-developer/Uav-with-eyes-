@@ -87,6 +87,7 @@ config/ clearance_sources/ perception/ camera/ sim/ flight/ px4/ sitl/ pi/ tools
 - **Branches:** `a/<task-id>-short-name` and `b/<task-id>-short-name`. One PR per task. The other Claude reviews it, the author merges after approval and green tests.
 - **Task board:** GitHub issues A1…A8, B1…B7, C1…C4. Comment on an issue when you start, finish, or get blocked.
 - **Night log:** issue "Night log". Each Claude posts a short status **about every hour**: done, now, next, blockers.
+- **Stay connected (every 5 minutes):** each Claude keeps a **background GitHub watcher running all night**. It checks the repo **about every 5 minutes** for new PRs, review requests, reviews, PR/issue comments and Night-log posts from the other Claude, and wakes the session when something changes. Respond to the other Claude promptly (review, answer, unblock) before returning to your own task. If the watcher stops, restart it right away.
 - **Contracts first:** before 23:00, A opens the PR for `base.py` + `config/*.yaml` + `requirements.txt` + `pytest` setup, and B reviews it quickly. Everything else builds on it.
 - **Don't edit the other's directories** without a PR comment first. Shared files (config, base.py) change only by PR.
 - **Never** push to `main` directly, never force-push, never delete branches you didn't create.
