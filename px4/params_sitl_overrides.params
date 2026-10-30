@@ -1,0 +1,8 @@
+# SITL only (load AFTER params_pushpak.params). The Gazebo iris has GPS but no optical flow,
+# so horizontal position comes from GPS in simulation. Height stays on the baro, range not fused
+# as height, exactly like the real drone.
+1	1	EKF2_GPS_CTRL	7	6
+1	1	EKF2_OF_CTRL	0	6
+1	1	COM_ARM_WO_GPS	1	6
+# Gazebo iris hovers at ~0.71 throttle; with the default 0.5 lift-off takes ~6 s and then overshoots.
+1	1	MPC_THR_HOVER	0.71	9
