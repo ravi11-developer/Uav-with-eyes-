@@ -92,6 +92,8 @@ class TerrainEstimate:
     n_points: int
     valid: bool
     registered: bool             # height from vision registration (False: EKF fallback)
+    gear_height_m: float = math.nan   # gear height in the map frame (smooth: what the filter tracks)
+    surface_m: float = math.nan       # highest mapped surface under the footprint, map frame
 
 
 class TerrainMap:
@@ -171,7 +173,7 @@ class TerrainMap:
         # 5) slope of the nearest visible surface (where the drone is about to be)
         near = xa < xa.min() + 0.06
         slope = math.atan(np.polyfit(xa[near], za[near], 1)[0]) if near.sum() >= 3 else 0.0
-        return TerrainEstimate(clearance, step, dist, slope, n, True, registered)
+        return TerrainEstimate(clearance, step, dist, slope, n, True, registered, self.g, s_fp)
 
     def forget_behind(self, x_world: float, keep_m: float = 0.5):
         """Drop map bins more than keep_m behind the drone (bounded memory)."""
