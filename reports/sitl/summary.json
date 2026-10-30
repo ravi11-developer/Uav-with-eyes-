@@ -1,0 +1,440 @@
+{
+ "20cm_course_px4_235446": {
+  "setpoint_m": 0.2,
+  "duration_s": 29.35,
+  "source": "truth_m",
+  "rmse_m": 0.0428,
+  "min_clearance_m": 0.179,
+  "min_at": {
+   "t": 27.0,
+   "x": 2.939,
+   "terrain": "box 15 cm"
+  },
+  "vision_valid_ratio": 1.0,
+  "per_terrain": {
+   "flat": {
+    "n": 346,
+    "rmse_m": 0.0548,
+    "mean_err_m": 0.0169,
+    "min_clearance_m": 0.19
+   },
+   "box 5 cm": {
+    "n": 35,
+    "rmse_m": 0.0092,
+    "mean_err_m": 0.0087,
+    "min_clearance_m": 0.203
+   },
+   "box 10 cm": {
+    "n": 40,
+    "rmse_m": 0.0057,
+    "mean_err_m": 0.0025,
+    "min_clearance_m": 0.199
+   },
+   "box 15 cm": {
+    "n": 42,
+    "rmse_m": 0.0162,
+    "mean_err_m": -0.0142,
+    "min_clearance_m": 0.179
+   },
+   "box 20 cm": {
+    "n": 46,
+    "rmse_m": 0.0156,
+    "mean_err_m": 0.0138,
+    "min_clearance_m": 0.207
+   },
+   "ramp 25 deg": {
+    "n": 32,
+    "rmse_m": 0.0165,
+    "mean_err_m": 0.0044,
+    "min_clearance_m": 0.1952
+   },
+   "ramp top": {
+    "n": 39,
+    "rmse_m": 0.0026,
+    "mean_err_m": -0.0012,
+    "min_clearance_m": 0.195
+   },
+   "narrow box 10 cm": {
+    "n": 8,
+    "rmse_m": 0.0054,
+    "mean_err_m": -0.0045,
+    "min_clearance_m": 0.193
+   }
+  },
+  "steps": [
+   {
+    "t": 18.650465077000263,
+    "from": "flat",
+    "to": "box 5 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 20.400485791999017,
+    "from": "box 5 cm",
+    "to": "flat",
+    "recovery_s": 1.2
+   },
+   {
+    "t": 22.100487779000105,
+    "from": "flat",
+    "to": "box 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 24.100481882000167,
+    "from": "box 10 cm",
+    "to": "flat",
+    "recovery_s": 1.75
+   },
+   {
+    "t": 26.00049903499894,
+    "from": "flat",
+    "to": "box 15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 28.100466322999637,
+    "from": "box 15 cm",
+    "to": "flat",
+    "recovery_s": 1.75
+   },
+   {
+    "t": 29.8504868910004,
+    "from": "flat",
+    "to": "box 20 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 32.15046565800003,
+    "from": "box 20 cm",
+    "to": "flat",
+    "recovery_s": 1.8
+   },
+   {
+    "t": 34.05046826800026,
+    "from": "flat",
+    "to": "ramp 25 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 35.65048264199868,
+    "from": "ramp 25 deg",
+    "to": "ramp top",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 37.6004642959997,
+    "from": "ramp top",
+    "to": "flat",
+    "recovery_s": 1.35
+   },
+   {
+    "t": 39.55059380300008,
+    "from": "flat",
+    "to": "narrow box 10 cm",
+    "recovery_s": null
+   },
+   {
+    "t": 39.95051227799922,
+    "from": "narrow box 10 cm",
+    "to": "flat",
+    "recovery_s": null
+   }
+  ],
+  "recovery_tol_m": 0.04000000000000001,
+  "floor_m": 0.1,
+  "floor_violations": 0
+ },
+ "15cm_course_px4_235640": {
+  "setpoint_m": 0.15,
+  "duration_s": 40.05,
+  "source": "truth_m",
+  "rmse_m": 0.0401,
+  "min_clearance_m": 0.13,
+  "min_at": {
+   "t": 50.05,
+   "x": 5.733,
+   "terrain": "flat"
+  },
+  "vision_valid_ratio": 1.0,
+  "per_terrain": {
+   "flat": {
+    "n": 488,
+    "rmse_m": 0.0505,
+    "mean_err_m": 0.0095,
+    "min_clearance_m": 0.13
+   },
+   "box 5 cm": {
+    "n": 45,
+    "rmse_m": 0.0081,
+    "mean_err_m": 0.0066,
+    "min_clearance_m": 0.148
+   },
+   "box 10 cm": {
+    "n": 55,
+    "rmse_m": 0.0105,
+    "mean_err_m": -0.0099,
+    "min_clearance_m": 0.133
+   },
+   "box 15 cm": {
+    "n": 59,
+    "rmse_m": 0.0171,
+    "mean_err_m": 0.0159,
+    "min_clearance_m": 0.155
+   },
+   "box 20 cm": {
+    "n": 64,
+    "rmse_m": 0.004,
+    "mean_err_m": -0.0028,
+    "min_clearance_m": 0.141
+   },
+   "ramp 25 deg": {
+    "n": 35,
+    "rmse_m": 0.0194,
+    "mean_err_m": -0.0087,
+    "min_clearance_m": 0.1438
+   },
+   "ramp top": {
+    "n": 46,
+    "rmse_m": 0.0071,
+    "mean_err_m": 0.005,
+    "min_clearance_m": 0.148
+   },
+   "narrow box 10 cm": {
+    "n": 10,
+    "rmse_m": 0.0091,
+    "mean_err_m": -0.0086,
+    "min_clearance_m": 0.138
+   }
+  },
+  "steps": [
+   {
+    "t": 20.500513581999257,
+    "from": "flat",
+    "to": "box 5 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 22.750503265999214,
+    "from": "box 5 cm",
+    "to": "flat",
+    "recovery_s": 2.25
+   },
+   {
+    "t": 25.750523634000274,
+    "from": "flat",
+    "to": "box 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 28.500505361998876,
+    "from": "box 10 cm",
+    "to": "flat",
+    "recovery_s": 2.6
+   },
+   {
+    "t": 31.300501558000178,
+    "from": "flat",
+    "to": "box 15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 34.250498687999425,
+    "from": "box 15 cm",
+    "to": "flat",
+    "recovery_s": 2.45
+   },
+   {
+    "t": 37.500516750000315,
+    "from": "flat",
+    "to": "box 20 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 40.70061530000021,
+    "from": "box 20 cm",
+    "to": "flat",
+    "recovery_s": 1.95
+   },
+   {
+    "t": 43.00050654400002,
+    "from": "flat",
+    "to": "ramp 25 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 44.75052235699877,
+    "from": "ramp 25 deg",
+    "to": "ramp top",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 47.050513673999376,
+    "from": "ramp top",
+    "to": "flat",
+    "recovery_s": 1.65
+   },
+   {
+    "t": 49.35052281699973,
+    "from": "flat",
+    "to": "narrow box 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 49.850518813000235,
+    "from": "narrow box 10 cm",
+    "to": "flat",
+    "recovery_s": 1.3
+   }
+  ],
+  "recovery_tol_m": 0.03,
+  "floor_m": 0.075,
+  "floor_violations": 0
+ },
+ "10cm_course_px4_235852": {
+  "setpoint_m": 0.1,
+  "duration_s": 58.8,
+  "source": "truth_m",
+  "rmse_m": 0.0379,
+  "min_clearance_m": 0.08,
+  "min_at": {
+   "t": 27.55,
+   "x": 1.692,
+   "terrain": "flat"
+  },
+  "vision_valid_ratio": 1.0,
+  "per_terrain": {
+   "flat": {
+    "n": 710,
+    "rmse_m": 0.0484,
+    "mean_err_m": 0.0073,
+    "min_clearance_m": 0.08
+   },
+   "box 5 cm": {
+    "n": 58,
+    "rmse_m": 0.0045,
+    "mean_err_m": -0.0002,
+    "min_clearance_m": 0.093
+   },
+   "box 10 cm": {
+    "n": 76,
+    "rmse_m": 0.0077,
+    "mean_err_m": 0.0055,
+    "min_clearance_m": 0.096
+   },
+   "box 15 cm": {
+    "n": 95,
+    "rmse_m": 0.0039,
+    "mean_err_m": -0.0007,
+    "min_clearance_m": 0.092
+   },
+   "box 20 cm": {
+    "n": 91,
+    "rmse_m": 0.0028,
+    "mean_err_m": -0.0017,
+    "min_clearance_m": 0.094
+   },
+   "ramp 25 deg": {
+    "n": 55,
+    "rmse_m": 0.0145,
+    "mean_err_m": -0.005,
+    "min_clearance_m": 0.0983
+   },
+   "ramp top": {
+    "n": 76,
+    "rmse_m": 0.0115,
+    "mean_err_m": -0.0096,
+    "min_clearance_m": 0.08
+   },
+   "narrow box 10 cm": {
+    "n": 16,
+    "rmse_m": 0.0068,
+    "mean_err_m": -0.0066,
+    "min_clearance_m": 0.091
+   }
+  },
+  "steps": [
+   {
+    "t": 22.25048749599955,
+    "from": "flat",
+    "to": "box 5 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 25.150649335000708,
+    "from": "box 5 cm",
+    "to": "flat",
+    "recovery_s": 2.6
+   },
+   {
+    "t": 28.90051661600046,
+    "from": "flat",
+    "to": "box 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 32.70049961999939,
+    "from": "box 10 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 37.00049145400044,
+    "from": "flat",
+    "to": "box 15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 41.750496357000884,
+    "from": "box 15 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 46.10050006600068,
+    "from": "flat",
+    "to": "box 20 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 50.65049630700014,
+    "from": "box 20 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 54.60049607600013,
+    "from": "flat",
+    "to": "ramp 25 deg",
+    "recovery_s": 0.5
+   },
+   {
+    "t": 57.35049269800038,
+    "from": "ramp 25 deg",
+    "to": "ramp top",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 61.150527222000164,
+    "from": "ramp top",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 65.75051670100038,
+    "from": "flat",
+    "to": "narrow box 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 66.55053232700084,
+    "from": "narrow box 10 cm",
+    "to": "flat",
+    "recovery_s": 2.65
+   }
+  ],
+  "recovery_tol_m": 0.020000000000000004,
+  "floor_m": 0.05,
+  "floor_violations": 0
+ }
+}
