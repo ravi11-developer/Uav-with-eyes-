@@ -25,6 +25,9 @@ def main(argv=None):
     ap.add_argument("--mode", default=None)
     ap.add_argument("--course-end-x", type=float, default=6.2)
     ap.add_argument("--log-dir", default=str(Path.home() / "pushpak_logs"))
+    ap.add_argument("--mtf01", default=None,
+                    help="MTF-01 on a Pi UART (wiring option B), e.g. /dev/ttyAMA2,115200: "
+                         "forward flow to PX4, log the ToF as ground truth")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
@@ -32,6 +35,9 @@ def main(argv=None):
     source = make_source(cfg)
     log_dir = Path(a.log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
+    if a.mtf01:
+        from .mtf01 import Mtf01Forwarder
+        Mtf01Forwarder(a.mtf01, bridge.m, log_path=str(log_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_mtf01_tof.csv")).start()
     while True:                                 # one mission per OFFBOARD engagement
         m = Mission(cfg, bridge, source, course_end_x=a.course_end_x, pilot_starts=True)
         result = m.run()
