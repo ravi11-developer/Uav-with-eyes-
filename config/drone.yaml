@@ -11,7 +11,8 @@ stereo:
   image_height: 800
   hfov_deg: 75.0
   working_width: 320              # SGBM runs at this width
-  num_disparities: 64             # at 320 px -> min range ~0.195 m (128 at 640 px)
+  num_disparities: 96             # at 320 px -> min range 0.13 m. 64 (0.195 m) is too short: approaching a
+                                  # box in 10 cm mode puts its edge ~0.15 m from the camera (GT disparity 70 px)
 footprint_half_length_m: 0.12
 landing_gear_height_m: 0.12
 sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4-30 cm)

@@ -37,11 +37,12 @@ def test_drone_geometry():
 
 
 def test_min_range_from_disparities():
-    # f at working width, min range = f*B/numDisparities ~ 0.195 m (CHAT_SUMMARY section 4)
+    # f at working width, min range = f*B/numDisparities: 0.13 m with 96 (64 gave 0.195 m, too far for
+    # box edges in 10 cm mode, see perception/terrain.py tests)
     s = load_config()["drone"]["stereo"]
     f = (s["working_width"] / 2) / math.tan(math.radians(s["hfov_deg"] / 2))
     zmin = f * s["baseline_m"] / s["num_disparities"]
-    assert 0.18 < zmin < 0.21
+    assert 0.12 < zmin < 0.14
 
 
 def test_protocol_and_invalid():
