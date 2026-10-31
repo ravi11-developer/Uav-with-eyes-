@@ -146,3 +146,45 @@ def test_no_slope_feedforward_descent_at_a_down_step():
     assert cmd.vz <= 0.005                              # no descent command while still over the box
     up = ClearanceEstimate(0.0, 0.10, 0.0, 0.0, float("inf"), math.radians(25), True, 1000)
     assert c.update(up, 0.05).vz < -0.04                # uphill ramp: feed-forward climbs
+
+
+def test_integrator_not_frozen_by_a_moderate_error():
+    """Landscape regression: with a 4.5 cm error (outside the old 3 cm band) the I term froze and PX4's
+    vz bias parked the drone 4.5 cm low. Now it must recover to within 1 cm."""
+    cfg = load_config("10cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    veh.vz_bias = 0.045
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.0)
+    m = Mission(cfg, veh, src, course_end_x=3.0)
+    assert m.run() == "DONE"
+    late = [-r.z for r in m.log if r.state == "FOLLOW"][-40:]
+    assert np.mean(late) == pytest.approx(0.10, abs=0.01)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("mode", ["20cm", "15cm", "10cm"])
+def test_landscape_closed_loop(mode, seed):
+    cfg, m, result, truth, states, _ = fly(mode, terrain="landscape", end_x=5.9, seed=seed)
+    assert result == "DONE", m.events
+    follow = states == "FOLLOW"
+    # 15/20 cm keep the floor; 10 cm on this continuous terrain is marginal in rare seeds (reports/robustness.md),
+    # so assert no touch and at most 1 cm under the floor there.
+    lim = cfg["failsafe_floor_m"] - (0.01 if mode == "10cm" else 0.0)
+    assert truth[follow].min() >= lim, truth[follow].min()
+    assert np.abs([r.y for r in m.log if r.state == "FOLLOW"]).max() < 0.02    # stays on the course line
+
+
+@pytest.mark.parametrize("terrain", ["landscape", "course"])
+def test_no_height_ratchet_with_upward_px4_bias(terrain):
+    """PX4 SITL regression: with PX4 drifting upward (vz bias -6 cm/s) the 10 cm mode ratcheted up to
+    ~1 m because descent was blocked whenever any higher surface was in view. Clearance must stay near
+    the targets for the whole course."""
+    cfg = load_config("10cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    veh.vz_bias = -0.06
+    src = FakeTerrainSource(cfg, terrain=terrain, clock=veh.time, noise_m=0.003)
+    end = 5.9 if terrain == "landscape" else 6.2
+    m = Mission(cfg, veh, src, course_end_x=end)
+    assert m.run() == "DONE"
+    c = np.array([-r.z - src.terrain.max_under(r.x, src.half) for r in m.log if r.state == "FOLLOW"])
+    assert c.max() < 0.40 and np.median(c) < 0.15, (c.max(), np.median(c))

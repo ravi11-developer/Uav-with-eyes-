@@ -19,7 +19,7 @@ def bridge_at(yaw0, origin, pos):
     import threading
     b._lock = threading.Lock()
     b.ground_truth = False
-    b._origin, b._pos, b._yaw0, b._t_start = origin, pos, yaw0, 0.0
+    b._origin, b._pos, b._yaw0, b._yaw0_pos, b._t_start = origin, pos, yaw0, yaw0, 0.0
     b.m = type("M", (), {"mav": FakeMav(), "target_system": 1, "target_component": 1})()
     return b
 

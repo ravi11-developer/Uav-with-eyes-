@@ -95,3 +95,12 @@ def test_dropout():
     s, _ = src(terrain="flat", dropout=[(2.0, 2.5)])
     assert s.update((0, 0, 0), (1.9, 0, -0.2)).valid
     assert not s.update((0, 0, 0), (2.2, 0, -0.2)).valid
+
+
+def test_up_step_behind_a_drop_is_reported():
+    """Landscape regression: the narrow box sits 25 cm after a drop. The first height change ahead is the
+    drop, but the up-step behind it must win, or the drone only sees the box when it is under it."""
+    s, _ = src(mode="10cm", terrain="landscape")
+    e = s.update((0, 0, 0), (4.83, 0, -0.15))          # footprint still on the 5 cm step, drop at 4.943
+    assert e.step_ahead_m == pytest.approx(0.05, abs=0.006)   # box top 10 cm vs current surface 5 cm
+    assert e.step_distance_m == pytest.approx(5.193 - 4.83, abs=0.01)

@@ -158,6 +158,10 @@ class StereoRenderer:
         return centre - half, centre + half, centre        # left, right, projector
 
     def _shade(self, pts, normals, t, proj_origin, R):
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):   # rays that hit nothing are inf
+            return self._shade_inner(pts, normals, t, proj_origin, R)
+
+    def _shade_inner(self, pts, normals, t, proj_origin, R):
         top = normals[:, 2] > 0.5
         # Texture coordinates: tops use (x, y), vertical faces use (y, z).
         a = np.where(top, pts[:, 0], pts[:, 2])
