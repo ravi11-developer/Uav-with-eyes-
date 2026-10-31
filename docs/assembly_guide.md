@@ -5,7 +5,7 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
 
 ## 1. Frame (450-class)
 1. Bottom plate (with PDB pads) up. Solder the **XT60 lead of the power module output** and the **4 ESC power leads** to the PDB pads (+/−). Add a 2-wire lead for the **UBEC** input. Check for shorts with the multimeter (+ to −: no beep).
-2. Fit the 4 arms between the plates: **red arms front** (if coloured), M3 screws with blue Loctite, finger-tight then ¼ turn.
+2. Fit the 4 arms between the plates: **red arms front** (if coloured), **M2.5 × 6** screws (24 in the usual 450 kit; M3 × 8 are for the motors) with blue Loctite, finger-tight then ¼ turn.
 3. Fit the **3D-printed tall landing gear (~12 cm, rounded skids)** under the bottom plate with M3×25 screws. Check the drone stands level.
 
 ## 2. Motors and ESCs
@@ -19,10 +19,10 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
 2. ESC signal leads → MAIN OUT 1–4 (signal on top, ground on the bottom row). Motor number = output number.
 3. Power module 6-pin → POWER port. Buzzer → BUZZER, safety switch → SWITCH.
 4. FS-iA6B receiver on the top plate, antennas at 90° to each other, away from carbon/metal. PPM/CH1 → RC IN.
-5. MTF-01 **under** the bottom plate, lens facing down, unobstructed, near the centre. Cable to TELEM1 (pinout `docs/wiring.md`).
+5. MTF-01 **under the rear-left corner** of the bottom plate (the battery takes the centre), lens facing down, unobstructed, away from the IR dot pattern. Cable to TELEM1 (pinout `docs/wiring.md`).
 
 ## 4. Power for the Pi
-1. UBEC 5 V 5 A: input from the PDB lead, output to the Pi header (pin 2 = 5 V, pin 6 = GND). **Measure 5.0–5.2 V before connecting the Pi.**
+1. UBEC 5 V 5 A: input from the PDB lead, output to the Pi header (**pins 2 + 4 = 5 V, pins 6 + 9 = GND**). **Measure 5.0–5.2 V before connecting the Pi.** Splice the IR projector's 5 V/GND onto the UBEC output.
 2. Route the UBEC away from the Pixhawk (magnetic and electrical noise).
 
 ## 5. Raspberry Pi 5 + Arducam stereo
@@ -33,14 +33,15 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
    about **12 cm above the gear bottom** and **10 cm ahead** of the centre. Boards held with VHB tape/glue until the hole spacing is measured (or M2 screws + 8 standoffs).
 5. Left board → HAT port A, right board → port B (≈ 30 cm 22-pin ribbons). Baseline 60 mm between lens centres.
 6. **Focus** both M12 lenses at **~30 cm** on a printed target, then lock (thread-lock dot or tape) and mark the position.
-7. **IR dot projector (850 nm)** between the two cameras, aimed at the same spot as the cameras. Power from 5 V (check its rating).
+7. **IR dot projector (850 nm)** between the two cameras, aimed at the same spot as the cameras. Power from the UBEC splice (check its rating).
 8. Pi GPIO14/15/GND → Pixhawk TELEM2 (`docs/wiring.md`).
 
 ## 6. Before the first power-up
 - [ ] No shorts on the PDB (multimeter).
 - [ ] Props **off**.
 - [ ] Every connector seated, ribbons latched.
-- [ ] Battery strapped under/over the frame with the CG at the centre (check by lifting at the centre: level).
+- [ ] Battery strapped about **20 mm behind centre** (its front end must clear the camera wedge's rear tab); check the CG by lifting at the centre: level.
+- [ ] **Measure the lens-centre height above the gear bottom** (likely ≈ 106 mm with the wedge under the bottom plate, not the 120 mm design value) and the offset ahead of centre; put both in `config/drone.yaml` before calibrating.
 
 ## 7. Software bring-up order
 1. QGC: flash PX4 v1.14 → airframe *Generic Quadcopter* → sensor calibration → radio calibration → `px4/params_pushpak.params` → reboot.
