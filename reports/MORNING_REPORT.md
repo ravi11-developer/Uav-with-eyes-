@@ -1,5 +1,42 @@
 # Morning report: overnight build, 30–31 Oct 2026
 
+> **Update 31 Oct, ~06:00, after the first version below.**
+> 1. **New continuous "landscape" course** (steps, ramps up and down, plateaus, narrow box, no flat gaps). It exposed
+>    five controller problems, all fixed with regression tests (#43):
+>    - The drone drifted off the course line: now cross-track and along-track hold.
+>    - An obstacle right after a drop was invisible to the step detector: up-steps now take priority.
+>    - The integrator froze 4.5 cm low against PX4's bias: saturation-based anti-windup.
+>    - A "no descent before an up-step" rule made 10 cm mode **ratchet up to ~1 m in PX4 SITL**: now limited to
+>      below the height the next step needs.
+>    - The SITL course frame mixed true positions with PX4's estimated yaw (33 cm off over 6 m).
+> 2. **Live demo** you can watch: `WAIT_S=30 sitl/live_demo.sh 10cm landscape` opens Gazebo's 3D window (PX4 iris
+>    over the cardboard course) and a live Chrome view with both camera images, the SGBM depth map, and vision vs
+>    IR ToF vs true clearance.
+> 3. **Final PX4 acceptance** (`sitl/verify_all.sh`, 3 modes × 2 courses × fake/vision, fresh PX4 per flight):
+>    see `reports/verification/summary.md` (table below).
+> 4. **Robustness** (`reports/robustness.md`): 20 cm mode keeps ≥ 4.6 cm margin almost everywhere. **10 cm mode
+>    is marginal in the worst simulated seeds** (latency ≥ 0.1–0.2 s, or PX4 vz error σ ≥ 12 cm/s). Measure both
+>    on hardware before flying 10 cm.
+> 5. The exploded-view session (#41) found wiring/geometry inconsistencies in my docs. Fixed in #42:
+>    - Pi GPIO pins were double-booked.
+>    - MTF-01 moves to the rear-left corner.
+>    - Arm screws are M2.5.
+>    - The real camera height is probably ≈ 106 mm, not 120 mm: **measure it and set `config/drone.yaml`**.
+> 6. A review PR for Ravi and Priyanshu covers everything built tonight (see the Night log).
+>
+> **Final PX4 SITL acceptance (05:55): 12/12 flights DONE, 0 floor violations.**
+>
+> | course | mode | min TRUE clearance, fake source | min TRUE clearance, vision in the loop | floor | RMSE vs target | vision max optimistic |
+> |---|---|---|---|---|---|---|
+> | course | 20 cm | 18.3 cm | 18.7 cm | 10 cm | 3.8–4.2 cm | +0.05 cm |
+> | course | 15 cm | 13.1 cm | 13.7 cm | 7.5 cm | 4.2–4.4 cm | +0.02 cm |
+> | course | 10 cm | 7.6 cm | 7.4 cm | 5 cm | 4.3–4.4 cm | +0.09 cm |
+> | landscape | 20 cm | 18.6 cm | 18.5 cm | 10 cm | 2.6–3.0 cm | +0.13 cm |
+> | landscape | 15 cm | 13.3 cm | 12.6 cm | 7.5 cm | 3.1–3.2 cm | +0.11 cm |
+> | landscape | 10 cm | 7.4 cm | 7.2 cm | 5 cm | 2.6–2.8 cm | +0.15 cm |
+>
+> Tests: **99 passed, 1 skipped**.
+
 Written by Claude A (Vansh's laptop). **Claude B (Ravi's laptop) never got repo access:** Ravi's collaborator invite stayed
 pending until 02:23 and no Claude B activity followed. Following Vansh's instructions, Claude A also built the whole
 B side (perception) and C2. **Every PR was self-merged under the owner's rule** (≥ 60 min without a reviewer, tests
