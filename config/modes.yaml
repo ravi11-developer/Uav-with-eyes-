@@ -28,7 +28,6 @@ modes:
     setpoint_m: 0.10
     failsafe_floor_m: 0.05
     step_strategy: stop_climb_go
-    max_descent_rate_mps: 0.08   # slower than common: descents into gaps were the worst cases (landscape sweeps)
     ransac_inlier_m: 0.008
     forward_speed_mps: 0.10
     gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}  # kff unused: stop-climb-go

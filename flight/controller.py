@@ -78,9 +78,12 @@ class ClearanceController:
             return Command(0.0, 0.0, "HOLD", self.sp)          # mission handles the timeout
         cmd = self._update(est, dt, forward)
         if (cmd.phase != "FLOOR" and est.step_ahead_m > self.step_min and math.isfinite(est.step_distance_m)
-                and est.step_distance_m - self.half < self.no_descent_gap_m and cmd.vz > 0):
-            # An up-step is close: don't descend into a gap we are about to climb out of
-            # (descending at full rate and then reversing overshoots below the floor).
+                and est.step_distance_m - self.half < self.no_descent_gap_m and cmd.vz > 0
+                and est.clearance_m < self.sp + est.step_ahead_m + self.climb_tol):
+            # An up-step is close and we are not above the height it needs: don't descend into a gap we
+            # are about to climb out of (descending at full rate then reversing overshoots below the floor).
+            # Only below that height: blocking all descent made the drone ratchet up to 1 m in PX4 SITL
+            # on the continuous landscape, where a higher surface is almost always in view.
             cmd.vz = 0.0
         if (cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad) and est.slope_rad > 0
                 and est.step_ahead_m >= 0):
