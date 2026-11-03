@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 MODE=${1:-10cm}
 COURSE=${2:-landscape}
 PY=${PY:-.venv/bin/python}
+PORT=${PORT:-8765}   # live view port; set PORT=... if 8765 is taken
 export PX4_GUI=1
 echo "1/5 fresh PX4 SITL with params"
 sitl/fresh_px4.sh
@@ -18,8 +19,8 @@ docker exec -d -e LIBGL_ALWAYS_SOFTWARE=1 pushpak-px4 bash -c "source /usr/share
   export GAZEBO_MODEL_DATABASE_URI=''; gzclient > /tmp/gzclient.log 2>&1"
 echo "3/5 course boxes into the Gazebo world"
 $PY -m sitl.gazebo_course --course "$COURSE"
-echo "4/5 live pipeline view in Chrome (http://127.0.0.1:8765/)"
-( sleep 4; setsid google-chrome --new-window http://127.0.0.1:8765/ >/dev/null 2>&1 & )
+echo "4/5 live pipeline view in Chrome (http://127.0.0.1:$PORT/)"
+( sleep 4; setsid google-chrome --new-window http://127.0.0.1:$PORT/ >/dev/null 2>&1 & )
 echo "5/5 fly: $MODE mode, vision in the loop (take-off in ${WAIT_S:-15} s)"
-$PY -m tools.demo_video --px4 --live --wait-s "${WAIT_S:-15}" --mode "$MODE" --terrain "$COURSE" --out "reports/demo/live_${MODE}_${COURSE}_$(date +%H%M%S).mp4"
+$PY -m tools.demo_video --px4 --live --port "$PORT" --wait-s "${WAIT_S:-15}" --mode "$MODE" --terrain "$COURSE" --out "reports/demo/live_${MODE}_${COURSE}_$(date +%H%M%S).mp4"
 echo "done. Gazebo stays open; stop everything with: sitl/px4.sh stop"

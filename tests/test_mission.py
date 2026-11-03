@@ -188,3 +188,50 @@ def test_no_height_ratchet_with_upward_px4_bias(terrain):
     assert m.run() == "DONE"
     c = np.array([-r.z - src.terrain.max_under(r.x, src.half) for r in m.log if r.state == "FOLLOW"])
     assert c.max() < 0.40 and np.median(c) < 0.15, (c.max(), np.median(c))
+
+
+def test_gentle_ramp_no_windup_dip():
+    """New-terrain regression: before a gentle 10 deg ramp the no-descent rule held vz at 0 while the I term
+    kept integrating, wound to -0.11 m/s and drove the drone down the rising ramp (min 4.7 cm in 10 cm mode)."""
+    from clearance_sources.fake_terrain import COURSE_END_X
+    cfg, m, result, truth, states, _ = fly("10cm", terrain="slopes", end_x=COURSE_END_X["slopes"], seed=1)
+    assert result == "DONE"
+    assert truth[states == "FOLLOW"].min() >= cfg["failsafe_floor_m"], truth[states == "FOLLOW"].min()
+
+
+@pytest.mark.parametrize("bias", [0.10, -0.10])
+def test_bias_observer_cancels_large_px4_bias(bias):
+    """PX4 sinks (or climbs) 10 cm/s faster than commanded: the observer must learn it within seconds."""
+    cfg = load_config("5cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    veh.vz_bias = bias
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.003)
+    m = Mission(cfg, veh, src, course_end_x=3.0)
+    assert m.run() == "DONE"
+    assert m.ctrl.bias_up == pytest.approx(-bias, abs=0.02)
+    c = np.array([-r.z for r in m.log if r.state in ("CLIMB", "FOLLOW")])
+    assert c.min() > cfg["failsafe_floor_m"], c.min()
+    assert np.mean(c[-40:]) == pytest.approx(0.05, abs=0.006)
+
+
+def test_settle_hover_before_low_setpoint():
+    """Below 8 cm the drone first hovers at 8 cm while the observer learns, so a strong sink at lift-off
+    (here 15 cm/s) does not put it back on the start pad."""
+    cfg = load_config("5cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    veh.vz_bias = 0.15
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.003)
+    m = Mission(cfg, veh, src, course_end_x=1.0)
+    assert m.run() == "DONE"
+    climb = [-r.z for r in m.log if r.state == "CLIMB"]
+    assert max(climb) > 0.07 and min(climb[5:]) > 0.0
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+@pytest.mark.parametrize("terrain", ["sudden", "obstacles", "slopes"])
+def test_6cm_mode_never_touches(terrain, seed):
+    from clearance_sources.fake_terrain import COURSE_END_X
+    cfg, m, result, truth, states, _ = fly("6cm", terrain=terrain, end_x=COURSE_END_X[terrain], seed=seed)
+    assert result == "DONE"
+    air = np.isin(states, ["CLIMB", "FOLLOW", "END"])
+    assert truth[air].min() > 0.01, truth[air].min()

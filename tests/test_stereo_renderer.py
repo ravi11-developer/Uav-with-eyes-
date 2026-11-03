@@ -82,3 +82,12 @@ def test_generate_sequence(tmp_path):
     assert len(gt["frames"]) == 4 and (tmp_path / "0003_right.png").exists()
     assert all(abs(f["clearance_m"] - 0.20) < 1e-9 for f in gt["frames"])   # drone holds the setpoint
     assert gt["frames"][1]["step_ahead_m"] == pytest.approx(0.10)            # box in view from x=0.8
+
+
+def test_feature_texture_overrides_default():
+    """A piece with its own texture is rendered with that contrast instead of the renderer default."""
+    from clearance_sources.fake_terrain import Feature
+    r = StereoRenderer(RIG, texture="none", ir_dots=False, scale=0.25, noise_std=0, blur_px=0)
+    hf = lambda tex: np.abs(np.diff(r.render(Terrain([Feature(0.15, 1.5, 0.05, 0.05, "box", tex)]), 0.0, 0.10)
+                                    ["left"].astype(float), axis=1)).mean()
+    assert hf("printed") > 5 * hf(None)

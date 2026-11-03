@@ -52,6 +52,7 @@ class LogRow:
     vz: float
     y: float = 0.0          # cross-track position (course frame, + right)
     vy: float = 0.0
+    bias_up: float = 0.0    # controller's estimate of PX4's extra climb rate (m/s, + = up)
 
 
 @dataclass
@@ -64,6 +65,8 @@ class Mission:
     takeoff_speed_mps: float = 0.4
     takeoff_timeout_s: float = 20.0
     takeoff_max_height_m: float = 0.40      # blind climb limit (no valid vision yet): then hover until timeout
+    settle_height_m: float = 0.08           # low setpoints: hover here first while the vz-bias observer converges
+    settle_s: float = 2.0
     hold_gain: float = 1.0                  # position hold (1/s) on the course line
     hold_max_mps: float = 0.15
     max_time_s: float = 300.0
@@ -81,6 +84,7 @@ class Mission:
         self._land_t = None
         self._land_confirmed = False
         self._x_hold = None
+        self._climb_t = None
 
     def _event(self, t, msg):
         self.events.append(f"{t - (self._t0 if self._t0 is not None else t):7.2f}s {msg}")
@@ -143,6 +147,8 @@ class Mission:
                 vz = 0.0                     # no valid vision yet: do not climb blind (ceiling!)
                 phase = "TAKEOFF_HOLD"
             if est.valid and est.clearance_m > self.takeoff_clearance_m:
+                self.ctrl.observe(est, self.dt, -vz)   # airborne: start learning PX4's vz bias now
+                self._climb_t = t
                 self.state = "CLIMB"
                 self._event(t, "airborne -> CLIMB")
             elif t - self._t0 > self.takeoff_timeout_s:
@@ -157,9 +163,14 @@ class Mission:
             elif getattr(v, "position_age", lambda: 0.0)() > self.timeout:
                 phase = "POSITION_STALE_HOVER"       # no EKF position: the terrain map has no x
             else:
+                # Settle: below settle_height_m the first seconds after lift-off would be flown with an unknown
+                # PX4 vz bias (harsh sim: up to 15 cm/s sink) and touched the start pad. Hover higher first.
+                settling = (self.state == "CLIMB" and self._climb_t is not None and t - self._climb_t < self.settle_s)
+                if self.state == "CLIMB":
+                    self.ctrl.sp = max(self.cfg["setpoint_m"], self.settle_height_m) if settling else self.cfg["setpoint_m"]
                 cmd = self.ctrl.update(est, self.dt, forward=self.state == "FOLLOW")
                 vx, vz, phase, target = cmd.vx, cmd.vz, cmd.phase, cmd.target_m
-                if self.state == "CLIMB" and abs(est.clearance_m - target) < 0.015 and abs(est.rate_mps) < 0.05:
+                if self.state == "CLIMB" and not settling and abs(est.clearance_m - target) < 0.015 and abs(est.rate_mps) < 0.05:
                     self.state = "FOLLOW"
                     self._event(t, "at setpoint -> FOLLOW")
                 if self.state == "FOLLOW" and pos[0] >= self.course_end_x:
@@ -191,4 +202,5 @@ class Mission:
                 self._x_hold = None
             v.send_velocity_ned(vx, vy, vz)
         self.log.append(LogRow(t, self.state, phase, pos[0], pos[2],
-                               est.clearance_m if est.valid else math.nan, est.valid, target, vx, vz, pos[1], vy))
+                               est.clearance_m if est.valid else math.nan, est.valid, target, vx, vz, pos[1], vy,
+                               self.ctrl.bias_up))

@@ -8,6 +8,10 @@ Output is a velocity command in NED: vx forward (+north), vz (+down).
   (stop_climb_go, 10/15 cm modes). Down-steps use feedback only (always safe).
 - Slope feed-forward: v * tan(slope) so a ramp is followed without lag.
 - Floor failsafe: below failsafe_floor -> stop forward and climb at max rate.
+- Disturbance observer: PX4 tracks our vz setpoint against its baro EKF, which drifts, so the drone
+  climbs/sinks faster than commanded (SITL: up to 6.6 cm/s, harsher cases ~10 cm/s). The observer compares
+  the vision height rate with a first-order model of PX4's response to our command and cancels the
+  difference directly, instead of waiting for the I term to integrate a clearance error.
 """
 from __future__ import annotations
 
@@ -27,7 +31,8 @@ class Command:
 
 class ClearanceController:
     def __init__(self, cfg: dict, margin_m: float = 0.04, step_min_m: float = 0.02,
-                 climb_tol_m: float = 0.01, max_bias_mps: float = 0.12, no_descent_gap_m: float = 0.30):
+                 climb_tol_m: float = 0.01, max_bias_mps: float = 0.12, no_descent_gap_m: float = 0.30,
+                 px4_tau_s: float = 0.3, observer_tau_s: float = 1.0):
         self.cfg = cfg
         g = cfg["gains"]
         self.kp, self.ki, self.kd, self.kff = g["kp"], g["ki"], g["kd"], g.get("kff", 0.0)
@@ -47,6 +52,9 @@ class ClearanceController:
         # setpoint against its baro-based EKF, which drifts (measured in SITL: up to 6.6 cm/s).
         self.i_max = max_bias_mps / self.ki if self.ki > 0 else 0.0
         self.no_step_ticks = 0
+        self._last_integral = 0.0
+        self.observer = cfg.get("bias_observer", True)
+        self.px4_tau, self.obs_tau, self.max_bias = px4_tau_s, observer_tau_s, max_bias_mps
         self.reset()
 
     def reset(self):
@@ -55,27 +63,51 @@ class ClearanceController:
         self.hold_target = self.sp
         self.hold_step = 0.0
         self.no_step_ticks = 0
+        self.bias_up = 0.0           # estimated extra climb rate PX4 adds to our command (m/s, + = up)
+        self._v_model = None         # modelled PX4 vertical response to our commands (m/s up)
+        self._u_prev = 0.0           # last commanded climb rate (m/s up)
 
     def _pid(self, target: float, est: ClearanceEstimate, dt: float) -> float:
         """Return upward velocity (m/s) from the clearance error."""
         err = target - est.clearance_m
-        out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
+        out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps - self.bias_up
         # Anti-windup by saturation: don't integrate while the output is already at its limit in
         # the direction of the error (e.g. the long max-rate descent after a drop). An error-size
         # band alone froze the I term at a stale value and parked the drone 4.5 cm low; a 3 cm band was
         # too narrow, 5 cm (with the saturation check) was the best compromise over 2 courses x 8 seeds.
         saturated = (out >= self.max_up and err > 0) or (out <= -self.max_down and err < 0)
+        self._last_integral = self.integral
         if not saturated and abs(err) < self.i_band:
             self.integral = max(-self.i_max, min(self.i_max, self.integral + err * dt))
-            out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps
+            out = self.kp * err + self.ki * self.integral - self.kd * est.rate_mps - self.bias_up
         return out
+
+    def observe(self, est: ClearanceEstimate, dt: float, up_cmd: float):
+        """Learn the bias while someone else commands (the mission's take-off climb): up_cmd in m/s up."""
+        if est.valid and math.isfinite(est.clearance_m):
+            self._observe(est, dt)
+            self._u_prev = up_cmd
+
+    def _observe(self, est: ClearanceEstimate, dt: float):
+        """Update bias_up from the height rate vs the modelled response to the last command."""
+        if not self.observer or not math.isfinite(est.rate_mps):
+            return
+        if self._v_model is None:
+            self._v_model = est.rate_mps
+            return
+        self._v_model += (self._u_prev - self._v_model) * min(1.0, dt / self.px4_tau)
+        d = est.rate_mps - self._v_model
+        self.bias_up += (d - self.bias_up) * min(1.0, dt / self.obs_tau)
+        self.bias_up = max(-self.max_bias, min(self.max_bias, self.bias_up))
 
     def _clamp_up(self, up: float) -> float:
         return max(-self.max_down, min(self.max_up, up))
 
     def update(self, est: ClearanceEstimate, dt: float, forward: bool = True) -> Command:
         if not est.valid or math.isnan(est.clearance_m):
+            self._v_model = None                                 # no rate: restart the model when vision returns
             return Command(0.0, 0.0, "HOLD", self.sp)          # mission handles the timeout
+        self._observe(est, dt)
         cmd = self._update(est, dt, forward)
         if (cmd.phase != "FLOOR" and est.step_ahead_m > self.step_min and math.isfinite(est.step_distance_m)
                 and est.step_distance_m - self.half < self.no_descent_gap_m and cmd.vz > 0
@@ -85,13 +117,20 @@ class ClearanceController:
             # Only below that height: blocking all descent made the drone ratchet up to 1 m in PX4 SITL
             # on the continuous landscape, where a higher surface is almost always in view.
             cmd.vz = 0.0
+            # Anti-windup for this override: the PID asked to descend and was not allowed to, so its I term
+            # must not keep integrating the (too high) error. It did, and on a gentle ramp the wound-up I
+            # (-0.11 m/s) then drove the drone down while the ground rose under it (min 4.7 cm in 10 cm mode).
+            self.integral = self._last_integral
+        drop_close = est.step_ahead_m < 0 and est.step_distance_m - self.half < self.no_descent_gap_m
         if (cmd.vx > 0 and cmd.phase != "FLOOR" and math.isfinite(est.slope_rad) and est.slope_rad > 0
-                and est.step_ahead_m >= 0):
+                and not drop_close):
             # Slope feed-forward, uphill only: on a ramp the surface rises v*tan(slope) under the moving
             # drone. Never downhill: the slope is fitted to the nearest *visible* surface (~0.12 m ahead),
-            # which at a down-step edge is steep while the footprint is still over the box top.
+            # which at a down-step edge is steep while the footprint is still over the box top. Only a *close*
+            # drop disables it: any drop in view did, and switched it off on long ramps with a drop far ahead.
             up = -cmd.vz + cmd.vx * math.tan(min(0.6, est.slope_rad))
             cmd.vz = -self._clamp_up(up)
+        self._u_prev = -cmd.vz
         return cmd
 
     def _update(self, est: ClearanceEstimate, dt: float, forward: bool) -> Command:

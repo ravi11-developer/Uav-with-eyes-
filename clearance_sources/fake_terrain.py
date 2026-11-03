@@ -21,12 +21,14 @@ from .base import ClearanceEstimate
 
 @dataclass(frozen=True)
 class Feature:
-    """Terrain piece from x0 to x1 whose top goes linearly from h0 to h1 (box: h0 == h1)."""
+    """Terrain piece from x0 to x1 whose top goes linearly from h0 to h1 (box: h0 == h1).
+    texture: surface of this piece in sim/stereo_renderer (TEXTURES key), None = the renderer's default."""
     x0: float
     x1: float
     h0: float
     h1: float
     name: str = ""
+    texture: str | None = None
 
     def height(self, x: float) -> float:
         if not (self.x0 <= x <= self.x1):
@@ -79,6 +81,114 @@ for h0, h1, run, name in [
     _x += run
 COURSES["landscape"] = _L
 COURSE_END_X = {"course": 6.2, "landscape": round(_x + 0.6, 3)}
+
+
+class _Path:
+    """Lays terrain pieces end to end along x (cursor starts at x0). Sizes are buildable from cardboard."""
+
+    def __init__(self, x0: float = 0.8):
+        self.x, self.features = x0, []
+
+    def flat(self, run):
+        self.x += run
+        return self
+
+    def piece(self, h0, h1, run, name, texture=None):
+        if max(h0, h1) > 0:
+            self.features.append(Feature(round(self.x, 4), round(self.x + run, 4), h0, h1, name, texture))
+        self.x += run
+        return self
+
+    def ramp(self, h0, h1, deg, name, texture=None):
+        return self.piece(h0, h1, _ramp_len(h0, h1, deg), name, texture)
+
+    def tube(self, d, name, texture=None, n=12):
+        """Cardboard tube of diameter d lying across the path: semicircular top, steep sides."""
+        r = d / 2
+        xs = [-r + d * k / n for k in range(n + 1)]
+        hs = [r + math.sqrt(max(r * r - x * x, 0.0)) for x in xs]
+        for xa, xb, ha, hb in zip(xs, xs[1:], hs, hs[1:]):
+            self.features.append(Feature(round(self.x + xa + r, 4), round(self.x + xb + r, 4), ha, hb, name, texture))
+        self.x += d
+        return self
+
+
+# Single obstacles (start at x = 1.0). Slant variety: gentle to steep ramps, each up to 15 cm, a 0.4 m top,
+# and down again at the same angle.
+for _deg in (10, 15, 35, 45):
+    COURSES[f"ramp{_deg}"] = (_Path(1.0).ramp(0.0, 0.15, _deg, f"ramp up {_deg} deg").piece(0.15, 0.15, 0.4, "ramp top")
+                              .ramp(0.15, 0.0, _deg, f"ramp down {_deg} deg").features)
+COURSES["wedge"] = _Path(1.0).ramp(0.0, 0.10, 30, "wedge up 30 deg", "speckled") \
+    .ramp(0.10, 0.0, 30, "wedge down 30 deg", "speckled").features
+COURSES["slanted_box"] = _Path(1.0).piece(0.05, 0.15, 0.40, "slanted box 5->15 cm", "printed").features
+COURSES["stairs"] = (_Path(1.0).piece(0.05, 0.05, 0.20, "stair 5 cm").piece(0.10, 0.10, 0.20, "stair 10 cm")
+                     .piece(0.15, 0.15, 0.30, "stair top 15 cm").piece(0.10, 0.10, 0.20, "stair down 10 cm")
+                     .piece(0.05, 0.05, 0.20, "stair down 5 cm").features)
+COURSES["gap"] = (_Path(1.0).piece(0.15, 0.15, 0.40, "box 15 cm").flat(0.15).piece(0.15, 0.15, 0.40, "box 15 cm (after gap)")
+                  .features)
+COURSES["low_bump"] = _Path(1.0).piece(0.015, 0.015, 0.30, "sheet 1.5 cm", "printed").features
+COURSES["tube"] = _Path(1.0).tube(0.10, "tube 10 cm", "speckled").features
+
+# Mixed slants: gentle and steep ramps up and down, a wedge and a box with a slanted top.
+COURSES["slopes"] = (_Path(0.8)
+                     .ramp(0.0, 0.10, 10, "ramp up 10 deg").piece(0.10, 0.10, 0.30, "plateau 10 cm", "printed")
+                     .ramp(0.10, 0.0, 35, "ramp down 35 deg").flat(0.35)
+                     .ramp(0.0, 0.15, 15, "ramp up 15 deg", "speckled").piece(0.15, 0.15, 0.30, "plateau 15 cm")
+                     .ramp(0.15, 0.0, 45, "ramp down 45 deg").flat(0.35)
+                     .ramp(0.0, 0.10, 45, "ramp up 45 deg", "printed").piece(0.10, 0.10, 0.30, "plateau 10 cm ")
+                     .ramp(0.10, 0.0, 15, "ramp down 15 deg").flat(0.35)
+                     .ramp(0.0, 0.10, 30, "wedge up 30 deg", "speckled").ramp(0.10, 0.0, 30, "wedge down 30 deg", "speckled")
+                     .flat(0.35)
+                     .piece(0.05, 0.15, 0.40, "slanted box 5->15 cm", "printed").features)
+# Practical obstacle mix: stairs up and down, two boxes with a gap narrower than the footprint, a thin sheet
+# (below the 2 cm step threshold), a tube, and a box with a slanted top falling away.
+COURSES["obstacles"] = (_Path(0.8)
+                        .piece(0.05, 0.05, 0.20, "stair 5 cm").piece(0.10, 0.10, 0.20, "stair 10 cm", "printed")
+                        .piece(0.15, 0.15, 0.30, "stair top 15 cm").piece(0.10, 0.10, 0.20, "stair down 10 cm", "printed")
+                        .piece(0.05, 0.05, 0.20, "stair down 5 cm").flat(0.40)
+                        .piece(0.12, 0.12, 0.35, "box 12 cm", "speckled").flat(0.15)
+                        .piece(0.12, 0.12, 0.35, "box 12 cm (after gap)", "speckled").flat(0.40)
+                        .piece(0.015, 0.015, 0.30, "sheet 1.5 cm", "printed").flat(0.40)
+                        .tube(0.10, "tube 10 cm", "speckled").flat(0.40)
+                        .piece(0.15, 0.06, 0.40, "slanted box 15->6 cm").features)
+# Sudden changes: a tall box straight from the floor, a sudden 20 cm drop, a short box, a 6 cm plank on edge,
+# a trench narrower than the footprint, and a 20 cm step right after a drop.
+COURSES["sudden"] = (_Path(0.6)
+                     .piece(0.20, 0.20, 0.50, "sudden box 20 cm").flat(0.25)
+                     .piece(0.15, 0.15, 0.15, "short box 15 cm", "speckled").flat(0.30)
+                     .piece(0.06, 0.06, 0.03, "plank on edge 6 cm", "printed").flat(0.30)
+                     .piece(0.12, 0.12, 0.50, "plateau 12 cm").flat(0.12)
+                     .piece(0.12, 0.12, 0.40, "plateau 12 cm (after trench)").flat(0.40)
+                     .piece(0.20, 0.20, 0.30, "step 20 cm after drop", "speckled").features)
+
+
+def random_course(seed: int, length_m: float = 5.0) -> list[Feature]:
+    """Random cardboard course: boxes 2-20 cm (5-60 cm long), ramps 10-45 deg, flat gaps 0-40 cm, mixed textures."""
+    rng = np.random.default_rng(seed)
+    p, h = _Path(0.6), 0.0
+    while p.x < 0.6 + length_m:
+        kind = rng.choice(["box", "ramp", "gap"], p=[0.5, 0.25, 0.25])
+        tex = rng.choice([None, "speckled", "printed"])
+        if kind == "gap" or (kind == "ramp" and h > 0.15):
+            if h > 0 and kind == "ramp":
+                p.ramp(h, 0.0, float(rng.uniform(10, 45)), "random ramp down", tex)
+            else:
+                p.flat(float(rng.uniform(0.0, 0.4)))
+            h = 0.0
+        elif kind == "ramp":
+            h1 = float(rng.uniform(h + 0.03, 0.20))
+            p.ramp(h, h1, float(rng.uniform(10, 45)), "random ramp up", tex)
+            h = h1
+        else:
+            h = round(float(rng.uniform(0.02, 0.20)), 3)
+            p.piece(h, h, float(rng.uniform(0.05, 0.60)), f"random box {h * 100:.0f} cm", tex)
+    return p.features
+
+
+for _k in range(1, 9):
+    COURSES[f"random{_k}"] = random_course(_k)
+for _name, _fs in COURSES.items():
+    COURSE_END_X.setdefault(_name, round(max((f.x1 for f in _fs), default=1.9) + 0.6, 3))
 
 
 class Terrain:
@@ -139,6 +249,10 @@ class FakeTerrainSource:
         self.clock = clock
         self._hist: deque[tuple[float, ClearanceEstimate]] = deque()
         self._last: ClearanceEstimate | None = None
+        from perception.filter import HeightFilter
+        # Rate like the vision pipeline's: the Kalman-filtered *height* rate (smooth, no kick at box edges),
+        # not the derivative of the noisy clearance (3 mm noise / 0.05 s ~ 8 cm/s of rate noise per tick).
+        self._height_filter = HeightFilter(meas_std=max(noise_m, 1e-3), timeout_s=math.inf)
 
     def truth(self, position_ned) -> float:
         x, _, z = position_ned
@@ -164,9 +278,11 @@ class FakeTerrainSource:
         x = position_ned[0]
         if any(a <= x <= b for a, b in self.dropout):
             return ClearanceEstimate.invalid(t)
-        c = self.truth(position_ned) + float(self.rng.normal(0.0, self.noise_m))
+        n = float(self.rng.normal(0.0, self.noise_m))
+        c = self.truth(position_ned) + n
+        _, rate, _ = self._height_filter.update(t, -position_ned[2] + n)
         step, dist = self._step_ahead(x)
-        return ClearanceEstimate(t, c, 0.0, step, dist, self.terrain.slope(x), True, 1000)
+        return ClearanceEstimate(t, c, rate, step, dist, self.terrain.slope(x), True, 1000)
 
     def update(self, attitude_rpy, position_ned) -> ClearanceEstimate:
         t = self.clock()
@@ -180,9 +296,7 @@ class FakeTerrainSource:
                 return ClearanceEstimate.invalid(t)
             out = self._last
         else:
-            out = ClearanceEstimate(t, out.clearance_m, 0.0, out.step_ahead_m, out.step_distance_m,
+            out = ClearanceEstimate(t, out.clearance_m, out.rate_mps, out.step_ahead_m, out.step_distance_m,
                                     out.slope_rad, out.valid, out.n_points)
-            if out.valid and self._last is not None and self._last.valid and t > self._last.t:
-                out.rate_mps = (out.clearance_m - self._last.clearance_m) / (t - self._last.t)
         self._last = out
         return out

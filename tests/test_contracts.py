@@ -25,7 +25,7 @@ def test_mode_values_match_plan():
 
 def test_unknown_mode():
     with pytest.raises(ValueError):
-        load_config("5cm")
+        load_config("7cm")
 
 
 def test_drone_geometry():

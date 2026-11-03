@@ -20,6 +20,7 @@ The pass numbers come from the simulation (PX4 SITL + fake terrain, `reports/`) 
 | T8 | **15 cm, repeat T5–T7** | `mode: 15cm` (stop-climb-go) | Floor 7.5 cm never crossed, stops before every up-step. |
 | T9 | **10 cm, flat** | `mode: 10cm` | RMSE ≤ 1.5 cm, min ≥ 5 cm. |
 | T10 | **10 cm, boxes + ramp** | full course | **No floor (5 cm) crossing**, stops before every up-step, completes the course. Record the full run on video. |
+| T12 | **Below 10 cm: 8 → 6 → 5 cm** (only after T10 passes) | `mode: 8cm`, then `6cm`, then `5cm`; flat → boxes → full course | Measure first from the T9/T10 logs: Pi end-to-end latency **≤ 0.1 s** and PX4 vz tracking error σ **≤ 8 cm/s** (`reports/clearance_limit.md` "harsh" case). The drone hovers ~2 s at 8 cm after lift-off (bias observer settling), then descends. No touch, min ≥ half the setpoint, `bias_up` in the log settles within ±2 cm/s. Stop at the lowest mode that passes; **do not try below 5 cm** (4 cm touched in the harsh simulation). |
 | T11 | **Failure tests** (20 cm mode, over flat floor) | | (a) Cover the cameras → hover within 0.5 s, land after 2 s. (b) Kill the Pi service → PX4 holds (COM_OBL_RC_ACT) within 0.5 s. (c) Switch off the TX → PX4 lands. (d) During the mission's own LAND, flip SwC to Position → the Pi stops commanding (event "pilot left LAND"), pilot keeps control. (e) Start with the lens covered → the drone lifts at most ~0.4 m, hovers, lands after 20 s. |
 
 ## Data to record for the report

@@ -1,0 +1,384 @@
+{
+ "10cm_slopes_sil_072610": {
+  "setpoint_m": 0.1,
+  "duration_s": 68.45,
+  "source": "truth_m",
+  "rmse_m": 0.0281,
+  "min_clearance_m": 0.0511,
+  "min_at": {
+   "t": 13.5,
+   "x": 1.235,
+   "terrain": "ramp up 10 deg"
+  },
+  "vision_valid_ratio": 1.0,
+  "per_terrain": {
+   "flat": {
+    "n": 660,
+    "rmse_m": 0.0351,
+    "mean_err_m": 0.0087,
+    "min_clearance_m": 0.0772
+   },
+   "ramp up 10 deg": {
+    "n": 116,
+    "rmse_m": 0.038,
+    "mean_err_m": 0.0074,
+    "min_clearance_m": 0.0511
+   },
+   "plateau 10 cm": {
+    "n": 60,
+    "rmse_m": 0.0175,
+    "mean_err_m": -0.0111,
+    "min_clearance_m": 0.0654
+   },
+   "ramp down 35 deg": {
+    "n": 29,
+    "rmse_m": 0.0053,
+    "mean_err_m": 0.0015,
+    "min_clearance_m": 0.0959
+   },
+   "ramp up 15 deg": {
+    "n": 112,
+    "rmse_m": 0.0137,
+    "mean_err_m": 0.0072,
+    "min_clearance_m": 0.0845
+   },
+   "plateau 15 cm": {
+    "n": 60,
+    "rmse_m": 0.0072,
+    "mean_err_m": -0.0053,
+    "min_clearance_m": 0.0853
+   },
+   "ramp down 45 deg": {
+    "n": 30,
+    "rmse_m": 0.0102,
+    "mean_err_m": -0.0064,
+    "min_clearance_m": 0.0881
+   },
+   "ramp up 45 deg": {
+    "n": 20,
+    "rmse_m": 0.0107,
+    "mean_err_m": -0.0087,
+    "min_clearance_m": 0.0833
+   },
+   "plateau 10 cm ": {
+    "n": 60,
+    "rmse_m": 0.0169,
+    "mean_err_m": -0.0158,
+    "min_clearance_m": 0.0772
+   },
+   "ramp down 15 deg": {
+    "n": 74,
+    "rmse_m": 0.0068,
+    "mean_err_m": 0.003,
+    "min_clearance_m": 0.0937
+   },
+   "wedge up 30 deg": {
+    "n": 35,
+    "rmse_m": 0.0164,
+    "mean_err_m": 0.0056,
+    "min_clearance_m": 0.094
+   },
+   "wedge down 30 deg": {
+    "n": 34,
+    "rmse_m": 0.0107,
+    "mean_err_m": 0.0043,
+    "min_clearance_m": 0.0955
+   },
+   "slanted box 5->15 cm": {
+    "n": 80,
+    "rmse_m": 0.0157,
+    "mean_err_m": 0.0072,
+    "min_clearance_m": 0.0946
+   }
+  },
+  "steps": [
+   {
+    "t": 9.149999999999995,
+    "from": "flat",
+    "to": "ramp up 10 deg",
+    "recovery_s": 6.65
+   },
+   {
+    "t": 14.950000000000077,
+    "from": "ramp up 10 deg",
+    "to": "plateau 10 cm",
+    "recovery_s": 0.85
+   },
+   {
+    "t": 17.95000000000012,
+    "from": "plateau 10 cm",
+    "to": "ramp down 35 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 19.40000000000014,
+    "from": "ramp down 35 deg",
+    "to": "flat",
+    "recovery_s": 1.95
+   },
+   {
+    "t": 22.90000000000019,
+    "from": "flat",
+    "to": "ramp up 15 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 28.50000000000027,
+    "from": "ramp up 15 deg",
+    "to": "plateau 15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 31.500000000000313,
+    "from": "plateau 15 cm",
+    "to": "ramp down 45 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 33.00000000000026,
+    "from": "ramp down 45 deg",
+    "to": "flat",
+    "recovery_s": 3.25
+   },
+   {
+    "t": 36.500000000000064,
+    "from": "flat",
+    "to": "ramp up 45 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 37.50000000000001,
+    "from": "ramp up 45 deg",
+    "to": "plateau 10 cm ",
+    "recovery_s": 1.1
+   },
+   {
+    "t": 40.49999999999984,
+    "from": "plateau 10 cm ",
+    "to": "ramp down 15 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 44.199999999999626,
+    "from": "ramp down 15 deg",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 52.299999999999166,
+    "from": "flat",
+    "to": "wedge up 30 deg",
+    "recovery_s": 0.4
+   },
+   {
+    "t": 54.049999999999066,
+    "from": "wedge up 30 deg",
+    "to": "wedge down 30 deg",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 55.74999999999897,
+    "from": "wedge down 30 deg",
+    "to": "flat",
+    "recovery_s": 3.1
+   },
+   {
+    "t": 59.24999999999877,
+    "from": "flat",
+    "to": "slanted box 5->15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 63.24999999999854,
+    "from": "slanted box 5->15 cm",
+    "to": "flat",
+    "recovery_s": 2.35
+   }
+  ],
+  "recovery_tol_m": 0.020000000000000004,
+  "floor_m": 0.05,
+  "floor_violations": 0
+ },
+ "10cm_obstacles_sil_072636": {
+  "setpoint_m": 0.1,
+  "duration_s": 65.75,
+  "source": "truth_m",
+  "rmse_m": 0.0276,
+  "min_clearance_m": 0.0684,
+  "min_at": {
+   "t": 64.15,
+   "x": 5.51,
+   "terrain": "flat"
+  },
+  "vision_valid_ratio": 1.0,
+  "per_terrain": {
+   "flat": {
+    "n": 796,
+    "rmse_m": 0.0339,
+    "mean_err_m": 0.0059,
+    "min_clearance_m": 0.0684
+   },
+   "stair 5 cm": {
+    "n": 40,
+    "rmse_m": 0.0145,
+    "mean_err_m": -0.0027,
+    "min_clearance_m": 0.1275
+   },
+   "stair 10 cm": {
+    "n": 40,
+    "rmse_m": 0.0123,
+    "mean_err_m": 0.0071,
+    "min_clearance_m": 0.098
+   },
+   "stair top 15 cm": {
+    "n": 60,
+    "rmse_m": 0.0069,
+    "mean_err_m": -0.0058,
+    "min_clearance_m": 0.0866
+   },
+   "stair down 10 cm": {
+    "n": 40,
+    "rmse_m": 0.0294,
+    "mean_err_m": 0.0214,
+    "min_clearance_m": 0.1002
+   },
+   "stair down 5 cm": {
+    "n": 40,
+    "rmse_m": 0.0265,
+    "mean_err_m": 0.0168,
+    "min_clearance_m": 0.0959
+   },
+   "box 12 cm": {
+    "n": 70,
+    "rmse_m": 0.0026,
+    "mean_err_m": 0.0007,
+    "min_clearance_m": 0.0958
+   },
+   "box 12 cm (after gap)": {
+    "n": 70,
+    "rmse_m": 0.0062,
+    "mean_err_m": -0.0049,
+    "min_clearance_m": 0.0889
+   },
+   "sheet 1.5 cm": {
+    "n": 60,
+    "rmse_m": 0.0057,
+    "mean_err_m": -0.0055,
+    "min_clearance_m": 0.0896
+   },
+   "tube 10 cm": {
+    "n": 20,
+    "rmse_m": 0.0092,
+    "mean_err_m": -0.0087,
+    "min_clearance_m": 0.0878
+   },
+   "slanted box 15->6 cm": {
+    "n": 80,
+    "rmse_m": 0.0082,
+    "mean_err_m": -0.0015,
+    "min_clearance_m": 0.084
+   }
+  },
+  "steps": [
+   {
+    "t": 9.600000000000001,
+    "from": "flat",
+    "to": "stair 5 cm",
+    "recovery_s": 1.0
+   },
+   {
+    "t": 11.60000000000003,
+    "from": "stair 5 cm",
+    "to": "stair 10 cm",
+    "recovery_s": 0.8
+   },
+   {
+    "t": 13.600000000000058,
+    "from": "stair 10 cm",
+    "to": "stair top 15 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 16.6000000000001,
+    "from": "stair top 15 cm",
+    "to": "stair down 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 18.60000000000013,
+    "from": "stair down 10 cm",
+    "to": "stair down 5 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 20.600000000000158,
+    "from": "stair down 5 cm",
+    "to": "flat",
+    "recovery_s": 3.15
+   },
+   {
+    "t": 27.400000000000254,
+    "from": "flat",
+    "to": "box 12 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 30.900000000000304,
+    "from": "box 12 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 32.4000000000003,
+    "from": "flat",
+    "to": "box 12 cm (after gap)",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 35.9000000000001,
+    "from": "box 12 cm (after gap)",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 39.89999999999987,
+    "from": "flat",
+    "to": "sheet 1.5 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 42.8999999999997,
+    "from": "sheet 1.5 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 50.549999999999265,
+    "from": "flat",
+    "to": "tube 10 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 51.54999999999921,
+    "from": "tube 10 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 56.549999999998924,
+    "from": "flat",
+    "to": "slanted box 15->6 cm",
+    "recovery_s": 0.0
+   },
+   {
+    "t": 60.5499999999987,
+    "from": "slanted box 15->6 cm",
+    "to": "flat",
+    "recovery_s": 0.0
+   }
+  ],
+  "recovery_tol_m": 0.020000000000000004,
+  "floor_m": 0.05,
+  "floor_violations": 0
+ }
+}

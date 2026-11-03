@@ -104,3 +104,35 @@ def test_up_step_behind_a_drop_is_reported():
     e = s.update((0, 0, 0), (4.83, 0, -0.15))          # footprint still on the 5 cm step, drop at 4.943
     assert e.step_ahead_m == pytest.approx(0.05, abs=0.006)   # box top 10 cm vs current surface 5 cm
     assert e.step_distance_m == pytest.approx(5.193 - 4.83, abs=0.01)
+
+
+@pytest.mark.parametrize("deg", [10, 15, 35, 45])
+def test_ramp_angles(deg):
+    t = Terrain.named(f"ramp{deg}")
+    up, top, down = t.features
+    assert math.degrees(t.slope((up.x0 + up.x1) / 2)) == pytest.approx(deg, abs=0.1)
+    assert math.degrees(t.slope((down.x0 + down.x1) / 2)) == pytest.approx(-deg, abs=0.1)
+    assert up.h1 == top.h0 == down.h0 == pytest.approx(0.15) and up.x1 == top.x0 and top.x1 == down.x0
+
+
+def test_new_obstacle_shapes():
+    tube = Terrain.named("tube")
+    assert tube.height(1.05) == pytest.approx(0.10, abs=1e-3)           # tube top = diameter
+    assert tube.height(1.0005) == pytest.approx(0.05, abs=0.01)         # steep sides from half height
+    gap = Terrain.named("gap")
+    assert gap.height(1.47) == 0.0 and gap.max_under(1.47, 0.12) == pytest.approx(0.15)   # gap < footprint
+    sb = Terrain.named("slanted_box")
+    assert sb.height(1.0) == pytest.approx(0.05) and sb.height(1.4) == pytest.approx(0.15)
+    assert Terrain.named("low_bump").height(1.1) == pytest.approx(0.015)
+
+
+def test_course_end_defined_for_every_course():
+    from clearance_sources.fake_terrain import COURSE_END_X, COURSES
+    for name, fs in COURSES.items():
+        assert COURSE_END_X[name] > max((f.x1 for f in fs), default=0.0), name
+
+
+def test_new_courses_are_textured():
+    """The mixed courses use several surfaces, none of them textureless."""
+    for name in ("slopes", "obstacles", "wedge", "tube"):
+        assert "none" not in {f.texture for f in Terrain.named(name).features}

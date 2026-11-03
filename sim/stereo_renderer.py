@@ -121,7 +121,8 @@ class _Noise2D:
         return out / total - 0.5            # roughly zero-mean, +-0.5
 
 
-TEXTURES = {"none": 0.0, "cardboard": 0.18, "printed": 1.0}
+# Contrast of the surface texture. "speckled": cardboard sprayed or marker-scribbled for stereo texture.
+TEXTURES = {"none": 0.0, "cardboard": 0.18, "speckled": 0.45, "printed": 1.0}
 
 
 class StereoRenderer:
@@ -157,16 +158,21 @@ class StereoRenderer:
         half = R[:, 0] * self.rig.baseline_m / 2           # camera x axis = right
         return centre - half, centre + half, centre        # left, right, projector
 
-    def _shade(self, pts, normals, t, proj_origin, R):
+    def _shade(self, pts, normals, t, proj_origin, R, terrain=None):
         with np.errstate(invalid="ignore", divide="ignore", over="ignore"):   # rays that hit nothing are inf
-            return self._shade_inner(pts, normals, t, proj_origin, R)
+            return self._shade_inner(pts, normals, t, proj_origin, R, terrain)
 
-    def _shade_inner(self, pts, normals, t, proj_origin, R):
+    def _shade_inner(self, pts, normals, t, proj_origin, R, terrain=None):
         top = normals[:, 2] > 0.5
         # Texture coordinates: tops use (x, y), vertical faces use (y, z).
         a = np.where(top, pts[:, 0], pts[:, 2])
         b = pts[:, 1]
-        albedo = 0.55 + TEXTURES[self.texture] * self.tex(a, b)
+        strength = np.full(len(pts), TEXTURES[self.texture])
+        for f in (terrain.features if terrain is not None else []):
+            if f.texture is not None:                       # this piece's own surface (tops and faces, not the floor)
+                on = (pts[:, 0] >= f.x0 - 1e-6) & (pts[:, 0] <= f.x1 + 1e-6) & (pts[:, 2] > 1e-4)
+                strength[on] = TEXTURES[f.texture]
+        albedo = 0.55 + strength * self.tex(a, b)
         light = 0.35 + 0.65 * np.clip(normals @ np.array([0.3, 0.2, 0.93]), 0, 1)
         img = albedo * light
         if self.ir_dots:
@@ -194,7 +200,7 @@ class StereoRenderer:
         out = {}
         for name, o in (("left", left_o), ("right", right_o)):
             t, pts, nrm = raycast(terrain, o, dirs)
-            img = self._shade(pts, nrm, t, proj_o, R).reshape(self.size)
+            img = self._shade(pts, nrm, t, proj_o, R, terrain).reshape(self.size)
             if self.blur_px > 0:
                 img = gaussian_filter(img, self.blur_px)
             img = img * 255 + self.rng.normal(0, self.noise_std, img.shape)

@@ -158,10 +158,11 @@ def main(argv=None):
     ap.add_argument("--out", default="reports/demo/demo.mp4")
     ap.add_argument("--live", action="store_true", help="also stream live to http://127.0.0.1:8765/")
     ap.add_argument("--wait-s", type=float, default=0.0, help="pause before take-off (time to open the viewers)")
+    ap.add_argument("--port", type=int, default=8765, help="port of the live view")
     a = ap.parse_args(argv)
-    live = LiveStream() if a.live else None
+    live = LiveStream(a.port) if a.live else None
     if live:
-        print("live view: http://127.0.0.1:8765/", flush=True)
+        print(f"live view: http://127.0.0.1:{a.port}/", flush=True)
 
     cfg = load_config(a.mode)
     cfg["rate_hz"] = a.rate
@@ -262,7 +263,10 @@ def main(argv=None):
         veh.close()
     f = [r for r in m.log if r.state == "FOLLOW"]
     tr = [truth.truth((r.x, 0, r.z)) for r in f]
-    print(f"result={result}  frames={len(m.log)}  min true clearance {min(tr) * 100:.1f} cm  -> {out}")
+    for e in m.events:
+        print(e)
+    mn = f"{min(tr) * 100:.1f} cm" if tr else "n/a (never reached FOLLOW)"
+    print(f"result={result}  frames={len(m.log)}  min true clearance {mn}  -> {out}")
     return 0 if result == "DONE" else 1
 
 

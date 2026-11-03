@@ -165,8 +165,7 @@ def main(argv=None):
             try:
                 from clearance_sources import load_config
                 sp = float(np.nanmin(cols["target_m"]))
-                mode = {0.10: "10cm", 0.15: "15cm", 0.20: "20cm"}.get(round(sp, 2))
-                floor = load_config(mode)["failsafe_floor_m"] if mode else None
+                floor = load_config(f"{round(sp * 100):d}cm")["failsafe_floor_m"]
             except Exception:
                 floor = None
         s = analyze(cols, floor)

@@ -6,3 +6,5 @@ sitl/logs/
 *.ulg
 sim/data/
 reports/demo/
+.devcontainer/
+.vscode/

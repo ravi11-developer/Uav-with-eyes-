@@ -31,3 +31,27 @@ modes:
     ransac_inlier_m: 0.008
     forward_speed_mps: 0.10
     gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}  # kff unused: stop-climb-go
+  # Below 10 cm (tools/clearance_limit.py, reports/clearance_limit.md): practical limit 6 cm, 5 cm marginal, never 4 cm.
+  # Same values as 10 cm, floor at half the setpoint. The vz-bias observer (flight/controller.py) and the
+  # settle hover (flight/mission.py) are what make these work.
+  8cm:
+    setpoint_m: 0.08
+    failsafe_floor_m: 0.04
+    step_strategy: stop_climb_go
+    ransac_inlier_m: 0.008
+    forward_speed_mps: 0.10
+    gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}
+  6cm:
+    setpoint_m: 0.06
+    failsafe_floor_m: 0.03
+    step_strategy: stop_climb_go
+    ransac_inlier_m: 0.008
+    forward_speed_mps: 0.10
+    gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}
+  5cm:
+    setpoint_m: 0.05
+    failsafe_floor_m: 0.025
+    step_strategy: stop_climb_go
+    ransac_inlier_m: 0.008
+    forward_speed_mps: 0.10
+    gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}
