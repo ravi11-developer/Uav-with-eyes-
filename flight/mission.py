@@ -102,6 +102,11 @@ class Mission:
                 v.step()
             self._event(v.time(), "pilot armed + GUIDED -> TAKEOFF")
         else:
+            # Autonomous start (SITL, tests): stream the clearance for 1 s first, as the drone does from boot.
+            # ArduPilot's MAVLink range finder fails pre-arm ("Rangefinder 1: No Data") without it.
+            for _ in range(int(self.cfg["rate_hz"])):
+                v.send_distance_sensor(self.source.update(v.attitude_rpy(), v.position_ned()))
+                v.step()
             v.start_guided()
             v.arm()
         self._t0 = v.time()

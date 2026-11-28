@@ -1,5 +1,7 @@
 """Wait until ArduCopter SITL is ready to arm: heartbeat, SYS_STATUS reports the pre-arm checks healthy,
 and EKF_STATUS_REPORT has an absolute horizontal position (GUIDED arming needs it: "Need Position Estimate").
+While waiting it streams a 1 cm downward DISTANCE_SENSOR, standing in for the Pi's vision clearance (the
+MAVLink range finder RNGFND1_TYPE 10 fails pre-arm with "No Data" until something sends it).
 
     python -m sitl.wait_ready [--url tcp:127.0.0.1:5760] [--timeout 120]
 Exit code 0 when ready, 1 on timeout (prints the last PreArm messages).
@@ -38,8 +40,13 @@ def main(argv=None):
                             0, mavutil.mavlink.MAVLINK_MSG_ID_EKF_STATUS_REPORT, 500_000, 0, 0, 0, 0, 0)
     last = []
     prearm = pos = False
+    t_range = 0.0
     while time.time() < t_end:
-        msg = m.recv_match(type=["SYS_STATUS", "STATUSTEXT", "EKF_STATUS_REPORT"], blocking=True, timeout=1.0)
+        if time.time() - t_range > 0.1:
+            t_range = time.time()
+            m.mav.distance_sensor_send(0, 1, 100, 1, mavutil.mavlink.MAV_DISTANCE_SENSOR_UNKNOWN, 0,
+                                       mavutil.mavlink.MAV_SENSOR_ROTATION_PITCH_270, 1)
+        msg = m.recv_match(type=["SYS_STATUS", "STATUSTEXT", "EKF_STATUS_REPORT"], blocking=True, timeout=0.1)
         if msg is None:
             continue
         typ = msg.get_type()

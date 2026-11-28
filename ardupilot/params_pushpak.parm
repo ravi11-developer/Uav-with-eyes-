@@ -1,0 +1,114 @@
+# Pushpak Vimaan - ArduCopter 4.7.3 parameters for the Pixhawk 2.4.8 (450 quad, 2212 1000KV, 10x4.5 props, 3S)
+# Format: ArduPilot .parm (NAME VALUE). Load in QGC: Vehicle Setup -> Parameters -> Tools -> Load from file,
+# or Mission Planner: Config -> Full Parameter List -> Load from file. SITL/check: tools/load_params.py
+# Load TWICE with a reboot in between: RNGFND1_* and FLOW_* sub-parameters only exist after RNGFND1_TYPE /
+# FLOW_TYPE are set and the board rebooted. Lines tagged CHECK-ON-HW: see ardupilot/PARAMS_NOTES.md.
+# Parameter names are for ArduCopter 4.7 (4.7 renamed several, e.g. ANGLE_MAX -> ATC_ANGLE_MAX in degrees).
+#
+# --- Frame: quad X ---
+FRAME_CLASS 1
+FRAME_TYPE 1
+#
+# --- EKF3 sources: height = barometer, horizontal velocity = optical flow, yaw = compass. No GPS (indoor). ---
+AHRS_EKF_TYPE 3
+EK3_SRC1_POSXY 0
+EK3_SRC1_VELXY 5
+EK3_SRC1_POSZ 1
+EK3_SRC1_VELZ 0
+EK3_SRC1_YAW 1
+GPS1_TYPE 0
+ARMING_NEED_LOC 0
+#
+# --- Range finder = vision clearance from the Pi (DISTANCE_SENSOR over TELEM2, RNGFND1_TYPE 10 = MAVLink). ---
+# Never a height source (EK3_RNG_USE_HGT -1), so a vision glitch cannot yank the altitude estimate. ArduPilot
+# uses it only as height above ground for the flow scaling. The MTF-01 ToF must NOT reach the Pixhawk (notes).
+RNGFND1_TYPE 10
+RNGFND1_ORIENT 25
+RNGFND1_MIN 0.01
+RNGFND1_MAX 1.0
+RNGFND1_GNDCLR 0.01
+RNGFND1_POS_X 0.10
+# Gear bottom below the Pixhawk (FRD, + down): the vision range is measured from the gear bottom.   CHECK-ON-HW
+RNGFND1_POS_Z 0.15
+EK3_RNG_USE_HGT -1
+EK3_RNG_M_NSE 0.1
+# ArduPilot's own surface tracking (Loiter/AltHold) and rangefinder terrain use in GUIDED/AUTO are OFF: the Pi's
+# controller is the only thing that flies by the vision clearance. With WP_RFND_USE 1 the GUIDED take-off height
+# would also be measured by the vision range instead of above the arming point.
+SURFTRAK_MODE 0
+WP_RFND_USE 0
+#
+# --- Optical flow: MicoAir MTF-01 on a Pi UART, forwarded by flight/mtf01.py as OPTICAL_FLOW (FLOW_TYPE 5) ---
+FLOW_TYPE 5
+FLOW_ORIENT_YAW 0
+FLOW_POS_X -0.05
+FLOW_POS_Y -0.036
+EK3_FLOW_DELAY 20
+EK3_FLOW_USE 1
+#
+# --- MAVLink ports ---
+# TELEM2 = SERIAL2: Raspberry Pi 5 companion, MAVLink 2 at 921600
+SERIAL2_PROTOCOL 2
+SERIAL2_BAUD 921
+# TELEM1 = SERIAL1: free for a telemetry radio to QGC (MAVLink 2, 57600). The MTF-01 is NOT connected here.
+SERIAL1_PROTOCOL 2
+SERIAL1_BAUD 57
+#
+# --- Companion control (GUIDED) ---
+# Velocity setpoints older than 0.5 s -> ArduCopter stops and holds (Pi crash / cable pull); pilot takes over.
+GUID_TIMEOUT 0.5
+# GCS failsafe on the Pi's heartbeat (flight/bridge.py, sysid 245): Land if it stops for 2 s while in GUIDED.
+# FS_OPTIONS 16: no failsafe action in pilot-controlled modes (Stabilize / Loiter).
+MAV_GCS_SYSID 245
+FS_GCS_ENABLE 5
+FS_GCS_TIMEOUT 2
+FS_OPTIONS 16
+#
+# --- RC: FlySky FS-i6X via iBUS/PPM receiver ---           CHECK-ON-HW (channel numbers after RC calibration)
+# Kill switch on SwA (ch5): motor emergency stop. Flight mode on SwC (ch6): Stabilize / Loiter / Guided.
+RC5_OPTION 31
+FLTMODE_CH 6
+FLTMODE1 0
+FLTMODE2 0
+FLTMODE3 5
+FLTMODE4 5
+FLTMODE5 5
+FLTMODE6 4
+#
+# --- Failsafes ---
+# RC loss -> Land (no GPS, so no RTL)
+FS_THR_ENABLE 3
+FS_THR_VALUE 975
+FS_EKF_ACTION 1
+# Battery (2x 3S 3300 mAh): low 3.5 V/cell, critical 3.4 V/cell, both -> Land      CHECK-ON-HW (voltage/current calibration)
+BATT_MONITOR 4
+BATT_CAPACITY 3300
+BATT_LOW_VOLT 10.5
+BATT_CRT_VOLT 10.2
+BATT_FS_LOW_ACT 1
+BATT_FS_CRT_ACT 1
+FENCE_ENABLE 0
+#
+# --- Arming indoors: no GPS; magnetometer field-strength check off (steel in the lab) ---
+ARMING_MAGTHRESH 0
+DISARM_DELAY 10
+#
+# --- Gentle limits for low, slow flight over boxes (4.7 names, m/s and degrees) ---
+WP_SPD 0.5
+WP_SPD_UP 0.5
+WP_SPD_DN 0.3
+WP_ACC 1.0
+WP_ACC_Z 1.0
+PILOT_SPD_UP 0.5
+PILOT_SPD_DN 0.3
+PILOT_ACC_Z 1.0
+LAND_SPD_MS 0.3
+LOIT_SPEED_MS 0.5
+ATC_ANGLE_MAX 20
+# Hover throttle guess for 2212 1000KV + 10x4.5 on 3S, ~1.4 kg AUW (MOT_HOVER_LEARN refines it)   CHECK-ON-HW
+MOT_THST_HOVER 0.45
+MOT_HOVER_LEARN 2
+#
+# --- Logging: log while disarmed too, so every bench test is recorded (.bin on the SD card) ---
+LOG_BACKEND_TYPE 1
+LOG_DISARMED 1
