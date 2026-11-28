@@ -183,12 +183,12 @@ const GUIDES = [
       warn: "The 120 mm height is part of the vision geometry (camera 12 cm above the gear bottom). Don't swap in shorter gear.",
       check: "Set the frame on a flat table: all four skid ends touch; gear bottom to bottom plate = 120 mm." }
   ]},
-  { id: "propulsion", title: "Motors, ESCs and props", k: "Guide 2", blurb: "2212 1000 KV motors, 30 A ESCs, the PX4 quad-X order and spin directions.", steps: [
+  { id: "propulsion", title: "Motors, ESCs and props", k: "Guide 2", blurb: "2212 1000 KV motors, 30 A ESCs, the ArduCopter quad-X order and spin directions.", steps: [
     { t: "Mount the motors", show: ["frame", "motors"], focus: ["motors"], parts: [["4", "2212 1000 KV motors"], ["16", "M3 motor screws (kit)"]],
       do: ["Four screws per motor through the arm mount. Wires point inwards along the arm.", "Spin each bell by hand: smooth, no scraping."],
       warn: "A screw that is too long touches the windings and shorts the motor. Check the length before tightening.",
       check: "Bells spin freely; screws have thread-lock." },
-    { t: "Learn the PX4 quad-X order", show: ["frame", "motors", "spin"], focus: ["spin"], parts: [],
+    { t: "Learn the ArduCopter quad-X order", show: ["frame", "motors", "spin"], focus: ["spin"], parts: [],
       do: ["<b>M1</b> front right, <b>CCW</b> → <span class='port'>MAIN OUT 1</span>", "<b>M2</b> rear left, <b>CCW</b> → <span class='port'>MAIN OUT 2</span>", "<b>M3</b> front left, <b>CW</b> → <span class='port'>MAIN OUT 3</span>", "<b>M4</b> rear right, <b>CW</b> → <span class='port'>MAIN OUT 4</span>"],
       check: "Write the motor number on each arm with a marker." },
     { t: "Fit the 30 A ESCs", show: ["frame", "motors", "escs"], focus: ["escs"], parts: [["4", "30 A ESCs"], ["8", "zip ties"]],
@@ -221,9 +221,9 @@ const GUIDES = [
       do: ["Buzzer → <span class='port'>BUZZER</span>, safety switch → <span class='port'>SWITCH</span>.", "Stick both to the top plate with foam tape."],
       check: "Power-up tune plays (USB power is enough)." },
     { t: "MicoAir MTF-01 flow sensor", show: ["frame", "motors", "escs", "pixhawk", "pm", "battery", "rx", "buzzer", "mtf"], focus: ["mtf"], parts: [["1", "MicoAir MTF-01"], ["1", "4-wire lead"]],
-      do: ["Under the <b>rear-left corner</b> of the bottom plate (the battery takes the centre), lens straight down, nothing in its view, away from the IR dot pattern (dots move with the drone and read as zero flow).", "MTF-01 TX → <span class='port'>TELEM1 pin 3</span>, RX → <span class='port'>pin 2</span>, 5 V → <span class='port'>pin 1</span>, GND → <span class='port'>pin 6</span>.", "Optional: route it to a Pi UART instead (wiring option B) so its ToF can never reach PX4."],
+      do: ["Under the <b>rear-left corner</b> of the bottom plate (the battery takes the centre), lens straight down, nothing in its view, away from the IR dot pattern (dots move with the drone and read as zero flow).", "MTF-01 TX → <span class='port'>Pi GPIO5 / RXD2 (pin 29)</span>, RX → <span class='port'>Pi GPIO4 / TXD2 (pin 7)</span>, GND → <span class='port'>Pi pin 30</span>, 5 V spliced from the UBEC output.", "Never to the Pixhawk: ArduPilot would take its ToF as a range finder. The Pi forwards only the flow."],
       warn: "The MTF-01's own ToF distance is logged only, never used for control (project rule).",
-      check: "Tilt the drone by hand: flow and gyro agree in QGC (flow-vs-attitude check)." }
+      check: "Tilt the drone by hand: flow and gyro agree in the log (OF.flowX/Y vs OF.bodyX/Y, flow-vs-attitude check)." }
   ]},
   { id: "vision", title: "Vision and companion computer", k: "Guide 4", blurb: "Raspberry Pi 5, UBEC, CamArray HAT, the 60° stereo wedge, IR projector and the UART to the Pixhawk.", steps: [
     { t: "Print the deck and the 60° wedge", show: ["frame", "pixhawk", "battery", "deck"], focus: ["deck"], parts: [["1", "printed deck plate (PLA)"], ["1", "printed 60° camera wedge (PLA)"], ["4", "M3 × 25 screws as posts + nuts"]],
@@ -498,13 +498,13 @@ function wiringView() {
   const conn = [
     ["3S LiPo (XT60)", "power module in", "XT60", "Power module ships with the Pixhawk 2.4.8 kit"],
     ["Power module out", "power board pads", "XT60 → pads, 12–14 AWG", "Feeds the 4 ESCs and the UBEC"],
-    ["Power module 6-pin", "Pixhawk POWER", "1-2 VCC 5.3 V · 3 current · 4 voltage · 5-6 GND", "BAT_N_CELLS 3"],
+    ["Power module 6-pin", "Pixhawk POWER", "1-2 VCC 5.3 V · 3 current · 4 voltage · 5-6 GND", "BATT_MONITOR 4"],
     ["Power board", "UBEC 5 V 5 A in", "18–20 AWG", "Away from the Pixhawk"],
     ["UBEC out", "Pi 5 pins 2 + 4 (5 V), pins 6 + 9 (GND)", "4 Dupont leads", "Measure 5.0–5.2 V first"],
     ["ESC 1–4 signal", "Pixhawk MAIN OUT 1–4", "signal top row, ground bottom", "Red BEC wire removed"],
     ["FS-iA6B CH1/PPM", "Pixhawk RC IN", "3-wire servo lead", "TX output mode: PPM; CH5 SwA kill, CH6 SwC mode"],
-    ["MTF-01", "Pixhawk TELEM1", "5 V→1 · RX←2 TX · TX→3 RX · GND 6", "MAV_0_CONFIG 101, 115200; ToF logged only"],
-    ["Pi GPIO14 TXD (pin 8)", "Pixhawk TELEM2 pin 3 (RX)", "crossed TX/RX", "MAV_1_CONFIG 102, 921600, Onboard"],
+    ["MTF-01", "Pi 5 UART2", "TX→GPIO5 (pin 29) · RX←GPIO4 (pin 7) · GND pin 30 · 5 V from UBEC", "115200, /dev/ttyAMA2; Pi forwards flow only, ToF logged"],
+    ["Pi GPIO14 TXD (pin 8)", "Pixhawk TELEM2 pin 3 (RX)", "crossed TX/RX", "SERIAL2_PROTOCOL 2, SERIAL2_BAUD 921"],
     ["Pi GPIO15 RXD (pin 10)", "Pixhawk TELEM2 pin 2 (TX)", "", "TELEM2 pin 1 (5 V) unconnected"],
     ["Pi GND (pin 14)", "Pixhawk TELEM2 pin 6", "", "Single ground path"],
     ["OV9281 left", "CamArray HAT port A", "22→22-pin ribbon, ~300 mm", "Left as seen by the drone"],
@@ -528,10 +528,10 @@ function wiringView() {
         ${boxEl(20, 400, 190, 56, "UBEC 5 V 5 A", "in: pads · out: 5 V")}
         ${boxEl(250, 250, 170, 70, "4 × 30 A ESC", "→ 2212 1000 KV")}
         ${boxEl(250, 480, 170, 56, "Sharp GP2Y0A41", "optional")}
-        ${boxEl(470, 110, 220, 320, "Pixhawk 2.4.8", "PX4 v1.14")}
+        ${boxEl(470, 110, 220, 320, "Pixhawk 2.4.8", "ArduCopter 4.7")}
         ${boxEl(470, 480, 220, 56, "FS-iA6B receiver", "PPM out on CH1")}
         ${boxEl(760, 40, 190, 56, "MicoAir MTF-01", "flow · ToF logged")}
-        ${boxEl(760, 220, 190, 110, "Raspberry Pi 5", "8 GB · UART0")}
+        ${boxEl(760, 220, 190, 110, "Raspberry Pi 5", "8 GB · UART0 + UART2")}
         ${boxEl(990, 60, 160, 56, "OV9281 L / R", "60 mm · 60° tilt")}
         ${boxEl(990, 220, 160, 70, "CamArray HAT", "Arducam B0266")}
         ${boxEl(990, 400, 160, 56, "IR projector", "850 nm · 5 V")}
@@ -542,7 +542,7 @@ function wiringView() {
         ${wire("M210 168 H470", ink)} ${pin(476, 172, "POWER")}
         ${wire("M420 285 H470", ink)} ${pin(476, 289, "MAIN OUT 1–4")}
         ${wire("M580 480 V430", ink)} ${pin(588, 422, "RC IN")} ${pin(588, 462, "PPM")}
-        ${wire("M690 150 H725 V68 H760", ink)} ${pin(684, 154, "TELEM1", "end")}
+        ${wire("M855 96 V220", ink)} ${pin(862, 160, "UART2")} ${pin(862, 176, "pins 7·29·30")}
         ${wire("M690 260 H760", ink)} ${pin(684, 264, "TELEM2", "end")} ${pin(700, 252, "2·3·6")}
         ${wire("M470 400 H335 V480", ink, true)} ${pin(476, 404, "ADC 6.6V")}
         ${wire("M210 428 H230 V575 H745 V330", ink)} ${pin(560, 568, "5 V → Pi pins 2+4 · GND pins 6+9")}

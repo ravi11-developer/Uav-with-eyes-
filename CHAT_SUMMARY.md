@@ -1,5 +1,10 @@
 # Project 3: Chat Summary (handoff for a new chat)
 
+> **2026-11-28: the project switched from PX4 to ArduCopter 4.7.3** (Pixhawk 2.4.8 flash size; see
+> `ardupilot/PARAMS_NOTES.md`). OFFBOARD is now GUIDED, `px4/` is now `ardupilot/`, ULogs are now `.bin`
+> DataFlash logs, and every SITL result in `reports/` was re-run on ArduCopter SITL. The PX4 details below are
+> kept as written, as the history of the project.
+
 Written 2026-10-30 at the end of a long planning chat. It records everything important that was decided, so a new chat can continue from here.
 
 ---

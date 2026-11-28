@@ -19,7 +19,7 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
 2. ESC signal leads → MAIN OUT 1–4 (signal on top, ground on the bottom row). Motor number = output number.
 3. Power module 6-pin → POWER port. Buzzer → BUZZER, safety switch → SWITCH.
 4. FS-iA6B receiver on the top plate, antennas at 90° to each other, away from carbon/metal. PPM/CH1 → RC IN.
-5. MTF-01 **under the rear-left corner** of the bottom plate (the battery takes the centre), lens facing down, unobstructed, away from the IR dot pattern. Cable to TELEM1 (pinout `docs/wiring.md`).
+5. MTF-01 **under the rear-left corner** of the bottom plate (the battery takes the centre), lens facing down, unobstructed, away from the IR dot pattern. Cable to the **Pi 5 UART2** (GPIO4/5, pinout `docs/wiring.md`), never to the Pixhawk.
 
 ## 4. Power for the Pi
 1. UBEC 5 V 5 A: input from the PDB lead, output to the Pi header (**pins 2 + 4 = 5 V, pins 6 + 9 = GND**). **Measure 5.0–5.2 V before connecting the Pi.** Splice the IR projector's 5 V/GND onto the UBEC output.
@@ -44,7 +44,7 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
 - [ ] **Measure the lens-centre height above the gear bottom** (likely ≈ 106 mm with the wedge under the bottom plate, not the 120 mm design value) and the offset ahead of centre; put both in `config/drone.yaml` before calibrating.
 
 ## 7. Software bring-up order
-1. QGC: flash PX4 v1.14 → airframe *Generic Quadcopter* → sensor calibration → radio calibration → `px4/params_pushpak.params` → reboot.
+1. QGC: flash ArduCopter 4.7.3 (`fmuv3`, or `Pixhawk1-1M` on a 1 MB board) → frame *Quad X* → sensor calibration (accel, compass, level) → radio calibration → `ardupilot/params_pushpak.parm` → reboot → load it again → reboot.
 2. ESC calibration, motor test (spin directions; swap two wires to fix).
 3. Pi: `rpicam-still` (both views), `python -m pytest`, stereo calibration (B2), then `sudo systemctl enable --now pushpak.service`.
 4. Props on only for the tethered hover test (`docs/test_plan.md` T3).

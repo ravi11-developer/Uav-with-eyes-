@@ -1,5 +1,10 @@
 # Morning report: overnight build, 30–31 Oct 2026
 
+> **2026-11-28: the project switched from PX4 to ArduCopter 4.7.3** (Pixhawk 2.4.8 flash size; see
+> `ardupilot/PARAMS_NOTES.md`). OFFBOARD is now GUIDED, `px4/` is now `ardupilot/`, ULogs are now `.bin`
+> DataFlash logs, and every SITL result in `reports/` was re-run on ArduCopter SITL. The PX4 details below are
+> kept as written, as the history of the project.
+
 > **Update 31 Oct, ~06:00, after the first version below.**
 > 1. **New continuous "landscape" course** (steps, ramps up and down, plateaus, narrow box, no flat gaps). It exposed
 >    five controller problems, all fixed with regression tests (#43):

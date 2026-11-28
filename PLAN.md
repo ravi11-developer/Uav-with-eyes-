@@ -1,5 +1,10 @@
 # Overnight Build Plan (Fri 30 Oct 2026, 22:30 → Sat 07:00, then continue until stopped)
 
+> **2026-11-28: the project switched from PX4 to ArduCopter 4.7.3** (Pixhawk 2.4.8 flash size; see
+> `ardupilot/PARAMS_NOTES.md`). OFFBOARD is now GUIDED, `px4/` is now `ardupilot/`, ULogs are now `.bin`
+> DataFlash logs, and every SITL result in `reports/` was re-run on ArduCopter SITL. The PX4 details below are
+> kept as written, as the history of the project.
+
 Two Claude Code sessions build all pre-hardware software in parallel and coordinate **only through this GitHub repo**: issues, branches and PRs.
 - **Claude A** runs on Vansh's laptop (`VaNsH-IIIT`).
 - **Claude B** runs on Ravi's laptop (`ravi11-developer`).
