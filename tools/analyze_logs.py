@@ -1,6 +1,6 @@
-"""A6: clearance-tracking analysis for Pi CSV logs (SITL or drone) and PX4 ULogs.
+"""A6: clearance-tracking analysis for Pi CSV logs (SITL or drone) and ArduPilot DataFlash logs.
 
-    python -m tools.analyze_logs sitl/logs/20cm_course_px4_*.csv [--ulog flight.ulg] [--out reports/analysis]
+    python -m tools.analyze_logs sitl/logs/20cm_course_ap_*.csv [--bin 00000012.BIN] [--out reports/analysis]
 
 Pi CSV (written by flight/main.py and sitl/run_mission.py): columns t, state, phase, x, z,
 clearance_m, valid, target_m, vx, vz [, truth_m, terrain].
@@ -128,30 +128,48 @@ def plot(cols: dict, out_png: Path, title: str):
     plt.close(fig)
 
 
-def ulog_summary(path) -> dict:
-    """Range sensors and height from a PX4 ULog: one entry per distance_sensor instance."""
-    from pyulog import ULog
-    u = ULog(str(path), ["distance_sensor", "vehicle_local_position", "vehicle_status"])
-    out = {"file": str(path), "distance_sensors": []}
-    for d in u.data_list:
-        if d.name == "distance_sensor":
-            cd = d.data["current_distance"]
-            out["distance_sensors"].append({
-                "instance": d.multi_id,
-                "device_id": int(d.data["device_id"][0]),
-                "n": int(len(cd)),
-                "rate_hz": round(len(cd) / max(1e-6, (d.data["timestamp"][-1] - d.data["timestamp"][0]) / 1e6), 1),
-                "min_m": round(float(np.min(cd)), 3), "max_m": round(float(np.max(cd)), 3)})
-        elif d.name == "vehicle_local_position":
-            out["dist_bottom_valid_ratio"] = round(float(np.mean(d.data["dist_bottom_valid"])), 3)
-            out["max_height_m"] = round(float(-np.min(d.data["z"])), 3)
+ARDUCOPTER_MODES = {0: "STABILIZE", 2: "ALT_HOLD", 4: "GUIDED", 5: "LOITER", 9: "LAND"}
+
+
+def dataflash_summary(path) -> dict:
+    """Range finder, altitude and modes from an ArduPilot DataFlash log (.bin from the SD card or SITL):
+    one entry per RFND instance (the Pi's vision range is RNGFND1 = instance 0), CTUN altitudes, MODE changes."""
+    from pymavlink import DFReader
+    log = DFReader.DFReader_binary(str(path))
+    rng, alt, modes = defaultdict(lambda: {"t": [], "d": [], "q": []}), {"t": [], "alt": [], "salt": []}, []
+    while True:
+        m = log.recv_match(type=["RFND", "CTUN", "MODE"])
+        if m is None:
+            break
+        typ = m.get_type()
+        if typ == "RFND":
+            r = rng[int(getattr(m, "Instance", 0))]
+            r["t"].append(m.TimeUS * 1e-6)
+            r["d"].append(float(m.Dist))
+            r["q"].append(float(getattr(m, "Quality", -1)))
+        elif typ == "CTUN":
+            alt["t"].append(m.TimeUS * 1e-6)
+            alt["alt"].append(float(m.Alt))
+            alt["salt"].append(float(getattr(m, "SAlt", math.nan)))
+        else:
+            num = int(getattr(m, "ModeNum", getattr(m, "Mode", -1)))
+            modes.append({"t_s": round(m.TimeUS * 1e-6, 2), "mode": ARDUCOPTER_MODES.get(num, str(num))})
+    out = {"file": str(path), "range_finders": [], "modes": modes}
+    for inst, r in sorted(rng.items()):
+        d, t = np.array(r["d"]), np.array(r["t"])
+        out["range_finders"].append({
+            "instance": inst, "n": int(len(d)),
+            "rate_hz": round(len(d) / max(1e-6, t[-1] - t[0]), 1) if len(t) > 1 else 0.0,
+            "min_m": round(float(np.min(d)), 3), "max_m": round(float(np.max(d)), 3)})
+    if alt["alt"]:
+        out["max_height_m"] = round(float(np.max(alt["alt"])), 3)
     return out
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("csv", nargs="*")
-    ap.add_argument("--ulog", action="append", default=[])
+    ap.add_argument("--bin", action="append", default=[], help="ArduPilot DataFlash log (.bin)")
     ap.add_argument("--floor", type=float, default=None, help="failsafe floor [m] (default: from mode config)")
     ap.add_argument("--out", default="reports/analysis")
     a = ap.parse_args(argv)
@@ -176,8 +194,8 @@ def main(argv=None):
               f"(floor {floor}), violations {s.get('floor_violations')}")
         for name, v in s["per_terrain"].items():
             print(f"    {name:18s} RMSE {v['rmse_m'] * 100:5.2f} cm  min {v['min_clearance_m'] * 100:5.1f} cm")
-    for p in a.ulog:
-        results[Path(p).stem] = ulog_summary(p)
+    for p in a.bin:
+        results[Path(p).stem] = dataflash_summary(p)
         print(json.dumps(results[Path(p).stem], indent=1))
     (out_dir / "summary.json").write_text(json.dumps(results, indent=1))
     print(f"wrote {out_dir}/summary.json")

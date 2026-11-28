@@ -24,7 +24,7 @@ modes:
     ransac_inlier_m: 0.010
     forward_speed_mps: 0.15
     gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.8}
-  10cm:                    # gains tuned 2026-10-30 on the sim with PX4-like vz bias, 8 seeds
+  10cm:                    # gains tuned 2026-10-30 on the sim (vz bias sigma 4 cm/s, 8 seeds); confirmed in ArduCopter SITL 2026-11-28
     setpoint_m: 0.10
     failsafe_floor_m: 0.05
     step_strategy: stop_climb_go

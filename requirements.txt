@@ -3,6 +3,5 @@ scipy
 opencv-python-headless
 pyyaml
 pymavlink
-pyulog
 matplotlib
 pytest

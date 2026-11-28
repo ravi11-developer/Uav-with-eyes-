@@ -32,7 +32,7 @@ class Command:
 class ClearanceController:
     def __init__(self, cfg: dict, margin_m: float = 0.04, step_min_m: float = 0.02,
                  climb_tol_m: float = 0.01, max_bias_mps: float = 0.12, no_descent_gap_m: float = 0.30,
-                 ap_tau_s: float = 0.3, observer_tau_s: float = 1.0):
+                 ap_tau_s: float = 0.35, observer_tau_s: float = 1.0):
         self.cfg = cfg
         g = cfg["gains"]
         self.kp, self.ki, self.kd, self.kff = g["kp"], g["ki"], g["kd"], g.get("kff", 0.0)

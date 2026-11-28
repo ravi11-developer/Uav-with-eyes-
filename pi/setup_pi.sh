@@ -49,7 +49,7 @@ if [ -d "$REPO_DIR/.git" ]; then git -C "$REPO_DIR" pull --ff-only; else git clo
 step "5/7 Python venv (system site packages: picamera2 + opencv from apt)"
 python3 -m venv --system-site-packages "$REPO_DIR/.venv"
 "$REPO_DIR/.venv/bin/pip" install --upgrade pip
-"$REPO_DIR/.venv/bin/pip" install pymavlink pyulog pytest
+"$REPO_DIR/.venv/bin/pip" install pymavlink pytest
 
 step "6/7 systemd service"
 sed -e "s#@USER@#$USER#g" -e "s#@REPO@#$REPO_DIR#g" "$REPO_DIR/pi/pushpak.service" \

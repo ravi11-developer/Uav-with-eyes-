@@ -15,7 +15,7 @@ from clearance_sources.base import ClearanceEstimate
 
 
 class SimVehicle:
-    def __init__(self, dt: float = 0.05, tau_xy: float = 0.4, tau_z: float = 0.3,
+    def __init__(self, dt: float = 0.05, tau_xy: float = 0.4, tau_z: float = 0.35,
                  wobble_m: float = 0.003, seed: int = 1, start_x: float = 0.0,
                  vz_bias_std: float = 0.04, vz_bias_tau: float = 10.0, attitude_wobble_deg: float = 0.0,
                  spool_s: float = 2.5, takeoff_speed_mps: float = 0.5):
@@ -35,7 +35,9 @@ class SimVehicle:
         self.pilot_takeover_at = None       # sim time at which RC override happens
         self.distance_msgs = 0
         # The autopilot tracks vz against its baro EKF, which drifts: model the true-vs-commanded vz error
-        # as an Ornstein-Uhlenbeck process (SITL measured up to +-6.6 cm/s).
+        # as an Ornstein-Uhlenbeck process. ArduCopter SITL (2026-11-28): tau_z 0.35 s, drift ~0.8 cm/s after
+        # take-off and +-0.3 cm/s later. The default sigma (4 cm/s, PX4 SITL had up to 6.6 cm/s) is kept as a
+        # conservative stand-in for real baro drift and ground effect.
         self.vz_bias_std, self.vz_bias_tau = vz_bias_std, vz_bias_tau
         self.wobble_rad = np.radians(attitude_wobble_deg)   # roll/pitch wobble (vibration, gusts)
         self._rp = np.zeros(2)
