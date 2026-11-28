@@ -275,3 +275,24 @@ def test_sim_setpoint_before_liftoff_cancels_takeoff():
     for _ in range(100):
         veh.step()
     assert veh.p[2] == 0.0
+
+
+def test_touchdown_in_flight_lands_instead_of_staying_armed():
+    """ArduCopter ignores GUIDED setpoints once its land detector says landed (SITL: a 6 cm oscillation touched
+    the floor and the drone sat armed on it for 4 minutes). The mission must notice and land/disarm."""
+    cfg = load_config("10cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.0)
+    m = Mission(cfg, veh, src, course_end_x=50.0)
+    orig_step = veh.step
+
+    def step():
+        orig_step()
+        if 15.0 < veh.t < 15.06 and m.state == "FOLLOW":
+            veh.p[2] = 0.0                     # forced touch-down mid-course
+            veh.v[:] = 0.0
+            veh._flying = False
+    veh.step = step
+    assert m.run() == "DONE"
+    assert any("touched down" in e for e in m.events), m.events
+    assert m.log[-1].t < 30.0                    # disarmed quickly, not after the 300 s timeout

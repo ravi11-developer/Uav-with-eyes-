@@ -67,6 +67,7 @@ class SimVehicle:
         self._takeoff_alt = None
 
     def in_land_mode(self): return self._landing
+    def landed(self): return self._armed and not self._flying
 
     def step(self):
         if self._landing:
@@ -94,7 +95,8 @@ class SimVehicle:
             self.v[2] = min(self.v[2], 0.0)
             if self._landing:
                 self._armed = False
-                self._flying = False
+            if self._takeoff_alt is None:
+                self._flying = False          # ArduCopter's land detector: on the ground, setpoints ignored
         if self.wobble_rad > 0:                  # slow random roll/pitch (time constant ~0.5 s)
             self._rp += -self._rp * self.dt / 0.5 + self.wobble_rad * np.sqrt(self.dt) * self.rng.normal(size=2)
         self.t += self.dt

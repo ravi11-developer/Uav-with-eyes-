@@ -36,6 +36,7 @@ class Vehicle(Protocol):
     def send_distance_sensor(self, est: ClearanceEstimate) -> None: ...
     def land(self) -> None: ...
     def in_land_mode(self) -> bool: ...
+    def landed(self) -> bool: ...       # autopilot's land detector: on the ground (setpoints are ignored)
     def step(self) -> None: ...          # wait one control period (real time or sim time)
 
 
@@ -84,6 +85,7 @@ class Mission:
         self._t0 = None
         self._land_t = None
         self._takeoff_sent = False
+        self._landed_t = None
         self.takeoff_alt_m = min(self.takeoff_max_height_m, max(self.takeoff_min_m, self.cfg["setpoint_m"] + 0.05))
         self._land_confirmed = False
         self._x_hold = None
@@ -140,6 +142,15 @@ class Mission:
                 self._event(t, "ArduPilot did not enter LAND in 3 s -> ABORT (pilot: land manually)")
                 self.state = "ABORT"
                 return
+        if self.state in ("CLIMB", "FOLLOW", "END") and getattr(v, "landed", lambda: False)():
+            # Touched down in flight (a box or the floor): ArduCopter now ignores setpoints, so climbing out is
+            # impossible. Land (disarms) instead of leaving the drone armed on the ground.
+            self._landed_t = t if self._landed_t is None else self._landed_t
+            if t - self._landed_t >= 1.0:
+                self._event(t, "touched down (autopilot reports landed) -> LAND")
+                self.state = "LAND"
+        else:
+            self._landed_t = None
         if t - self._t0 > self.max_time_s and self.state not in ("LAND", "DONE"):
             self._event(t, "mission timeout -> LAND")
             self.state = "LAND"
