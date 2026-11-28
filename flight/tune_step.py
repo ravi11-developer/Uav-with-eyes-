@@ -6,7 +6,7 @@
 Same takeoff and failsafes as the mission (it is a Mission with forward speed 0). Profile:
 hold the setpoint 8 s -> setpoint + step for 8 s -> back for 8 s -> land. Prints 10-90 % rise
 time, overshoot, steady-state error for both steps and a suggested kp change.
-Pilot: arm + OFFBOARD to start (as in flight.main); any stick input takes over.
+Pilot: arm + GUIDED to start (as in flight.main); flip the mode switch to Loiter to take over.
 """
 from __future__ import annotations
 

@@ -2,15 +2,15 @@
 
 Output is a velocity command in NED: vx forward (+north), vz (+down).
 - Feedback: PID on clearance error (+ means too low -> climb). The I term is sized to
-  cancel PX4's vertical-velocity bias (baro EKF drift), see __init__.
+  cancel the autopilot's vertical-velocity bias (baro EKF drift), see __init__.
 - Look-ahead: the vision step flag lets the drone climb before an up-step reaches
   the footprint (climb_while_moving, 20 cm mode) or stop, climb, then go
   (stop_climb_go, 10/15 cm modes). Down-steps use feedback only (always safe).
 - Slope feed-forward: v * tan(slope) so a ramp is followed without lag.
 - Floor failsafe: below failsafe_floor -> stop forward and climb at max rate.
-- Disturbance observer: PX4 tracks our vz setpoint against its baro EKF, which drifts, so the drone
-  climbs/sinks faster than commanded (SITL: up to 6.6 cm/s, harsher cases ~10 cm/s). The observer compares
-  the vision height rate with a first-order model of PX4's response to our command and cancels the
+- Disturbance observer: ArduCopter tracks our vz setpoint against its baro EKF, which drifts, so the drone
+  climbs/sinks faster than commanded (several cm/s; harsher simulated cases ~10 cm/s). The observer compares
+  the vision height rate with a first-order model of the autopilot's response to our command and cancels the
   difference directly, instead of waiting for the I term to integrate a clearance error.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ class Command:
 class ClearanceController:
     def __init__(self, cfg: dict, margin_m: float = 0.04, step_min_m: float = 0.02,
                  climb_tol_m: float = 0.01, max_bias_mps: float = 0.12, no_descent_gap_m: float = 0.30,
-                 px4_tau_s: float = 0.3, observer_tau_s: float = 1.0):
+                 ap_tau_s: float = 0.3, observer_tau_s: float = 1.0):
         self.cfg = cfg
         g = cfg["gains"]
         self.kp, self.ki, self.kd, self.kff = g["kp"], g["ki"], g["kd"], g.get("kff", 0.0)
@@ -48,13 +48,13 @@ class ClearanceController:
         self.climb_tol = climb_tol_m
         self.no_descent_gap_m = no_descent_gap_m
         self.i_band = 0.05
-        # The integral term cancels PX4's vertical-velocity bias: PX4 tracks our velocity
-        # setpoint against its baro-based EKF, which drifts (measured in SITL: up to 6.6 cm/s).
+        # The integral term cancels the autopilot's vertical-velocity bias: it tracks our velocity
+        # setpoint against its baro-based EKF, which drifts (several cm/s).
         self.i_max = max_bias_mps / self.ki if self.ki > 0 else 0.0
         self.no_step_ticks = 0
         self._last_integral = 0.0
         self.observer = cfg.get("bias_observer", True)
-        self.px4_tau, self.obs_tau, self.max_bias = px4_tau_s, observer_tau_s, max_bias_mps
+        self.ap_tau, self.obs_tau, self.max_bias = ap_tau_s, observer_tau_s, max_bias_mps
         self.reset()
 
     def reset(self):
@@ -63,8 +63,8 @@ class ClearanceController:
         self.hold_target = self.sp
         self.hold_step = 0.0
         self.no_step_ticks = 0
-        self.bias_up = 0.0           # estimated extra climb rate PX4 adds to our command (m/s, + = up)
-        self._v_model = None         # modelled PX4 vertical response to our commands (m/s up)
+        self.bias_up = 0.0           # estimated extra climb rate the autopilot adds to our command (m/s, + = up)
+        self._v_model = None         # modelled autopilot vertical response to our commands (m/s up)
         self._u_prev = 0.0           # last commanded climb rate (m/s up)
 
     def _pid(self, target: float, est: ClearanceEstimate, dt: float) -> float:
@@ -95,7 +95,7 @@ class ClearanceController:
         if self._v_model is None:
             self._v_model = est.rate_mps
             return
-        self._v_model += (self._u_prev - self._v_model) * min(1.0, dt / self.px4_tau)
+        self._v_model += (self._u_prev - self._v_model) * min(1.0, dt / self.ap_tau)
         d = est.rate_mps - self._v_model
         self.bias_up += (d - self.bias_up) * min(1.0, dt / self.obs_tau)
         self.bias_up = max(-self.max_bias, min(self.max_bias, self.bias_up))
@@ -114,7 +114,7 @@ class ClearanceController:
                 and est.clearance_m < self.sp + est.step_ahead_m + self.climb_tol):
             # An up-step is close and we are not above the height it needs: don't descend into a gap we
             # are about to climb out of (descending at full rate then reversing overshoots below the floor).
-            # Only below that height: blocking all descent made the drone ratchet up to 1 m in PX4 SITL
+            # Only below that height: blocking all descent made the drone ratchet up to 1 m in SITL
             # on the continuous landscape, where a higher surface is almost always in view.
             cmd.vz = 0.0
             # Anti-windup for this override: the PID asked to descend and was not allowed to, so its I term

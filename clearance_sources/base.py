@@ -1,6 +1,6 @@
 """Shared contract between the perception side (B) and the flight side (A).
 
-Units are SI. Frames: body FRD, world NED (PX4 local), camera OpenCV.
+Units are SI. Frames: body FRD, world NED (autopilot local frame), camera OpenCV.
 Clearance is positive: vertical distance from the bottom of the landing gear
 to the surface directly below.
 """

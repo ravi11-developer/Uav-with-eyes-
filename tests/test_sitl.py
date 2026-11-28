@@ -1,13 +1,13 @@
-"""PX4 SITL integration tests (A1/A3). Opt-in: needs a running container.
+"""ArduCopter SITL integration tests (A1/A3). Opt-in: needs a running container.
 
-    sitl/fresh_px4.sh && PX4_SITL=1 .venv/bin/python -m pytest tests/test_sitl.py
+    sitl/fresh_ardupilot.sh && AP_SITL=1 .venv/bin/python -m pytest tests/test_sitl.py
 """
 import os
 
 import numpy as np
 import pytest
 
-pytestmark = pytest.mark.skipif(os.environ.get("PX4_SITL") != "1", reason="set PX4_SITL=1 with SITL running")
+pytestmark = pytest.mark.skipif(os.environ.get("AP_SITL") != "1", reason="set AP_SITL=1 with SITL running")
 
 
 def test_takeoff_follow_land_20cm_flat():

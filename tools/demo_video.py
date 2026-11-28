@@ -1,7 +1,7 @@
-"""Demo recording: PX4 SITL (or the Python model) flown by the vision pipeline, rendered to an MP4.
+"""Demo recording: ArduCopter SITL (or the Python model) flown by the vision pipeline, rendered to an MP4.
 
-    sitl/fresh_px4.sh && python -m tools.demo_video --px4 --mode 10cm --out reports/demo/demo_10cm.mp4
-    python -m tools.demo_video --mode 20cm --terrain box10          # no PX4, Python vehicle model
+    sitl/fresh_ardupilot.sh && python -m tools.demo_video --ap --mode 10cm --out reports/demo/demo_10cm.mp4
+    python -m tools.demo_video --mode 20cm --terrain box10          # no SITL, Python vehicle model
 
 Every control tick: the vehicle's TRUE pose -> renderer (what the Arducam pair sees) -> VisionSource
 (SGBM -> terrain map -> Kalman) -> controller -> vehicle. Nothing is pre-recorded or trained.
@@ -152,8 +152,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="10cm")
     ap.add_argument("--terrain", default="course")
-    ap.add_argument("--px4", action="store_true")
-    ap.add_argument("--url", default="udpin:0.0.0.0:14540")
+    ap.add_argument("--ap", action="store_true", help="ArduCopter SITL instead of the Python model")
+    ap.add_argument("--url", default="tcp:127.0.0.1:5760")
     ap.add_argument("--rate", type=float, default=15)
     ap.add_argument("--out", default="reports/demo/demo.mp4")
     ap.add_argument("--live", action="store_true", help="also stream live to http://127.0.0.1:8765/")
@@ -166,7 +166,7 @@ def main(argv=None):
 
     cfg = load_config(a.mode)
     cfg["rate_hz"] = a.rate
-    if a.px4:
+    if a.ap:
         from flight.bridge import MavlinkBridge
         veh = MavlinkBridge(a.url, rate_hz=cfg["rate_hz"], ground_truth=True)
     else:
@@ -228,7 +228,7 @@ def main(argv=None):
         cv2.circle(img, (int(20 + 0.45 * 500 + MTF_AHEAD * 500), int(320 + 380 - 40 - (gear_h + MTF_UP) * 500)), 4, GREEN, -1)
         x1 = 800
         fmt = lambda v: f"{v * 100:5.1f} cm" if v is not None and math.isfinite(v) else "  ---  "
-        text(img, f"{'PX4 SITL' if a.px4 else 'Python vehicle'} | {cfg['mode']} mode | {a.terrain}", (x1, 340), .6)
+        text(img, f"{'ArduCopter SITL' if a.ap else 'Python vehicle'} | {cfg['mode']} mode | {a.terrain}", (x1, 340), .6)
         text(img, f"state {r.state} / {r.phase}", (x1, 368), .5, DIM)
         text(img, f"x {x:4.2f} m  ({truth.terrain.label(x).strip()})", (x1, 392), .5, DIM)
         text(img, f"vision clearance    {fmt(est_c)}", (x1, 428), .62, ORANGE, 2)
@@ -259,7 +259,7 @@ def main(argv=None):
         time.sleep(a.wait_s)
     result = m.run()
     vw.release()
-    if a.px4:
+    if a.ap:
         veh.close()
     f = [r for r in m.log if r.state == "FOLLOW"]
     tr = [truth.truth((r.x, 0, r.z)) for r in f]

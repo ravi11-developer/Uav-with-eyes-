@@ -1,7 +1,7 @@
-"""Fly the clearance mission against PX4 SITL (or the Python model with --sim).
+"""Fly the clearance mission against ArduCopter SITL (or the Python model with --sim).
 
-    python -m sitl.run_mission --mode 20cm                 # needs sitl/px4.sh start
-    python -m sitl.run_mission --mode 10cm --sim           # no PX4, Python vehicle model
+    python -m sitl.run_mission --mode 20cm                 # needs sitl/fresh_ardupilot.sh
+    python -m sitl.run_mission --mode 10cm --sim           # no SITL, Python vehicle model
 Writes sitl/logs/<mode>_<terrain>_<time>.csv (pi-side log, same columns as on the drone).
 """
 from __future__ import annotations
@@ -26,8 +26,8 @@ def main(argv=None):
     ap.add_argument("--mode", default=None, help="20cm | 15cm | 10cm (default: config/modes.yaml)")
     ap.add_argument("--terrain", default="course")
     ap.add_argument("--end-x", type=float, default=None)
-    ap.add_argument("--sim", action="store_true", help="Python vehicle model instead of PX4")
-    ap.add_argument("--url", default="udpin:0.0.0.0:14540")
+    ap.add_argument("--sim", action="store_true", help="Python vehicle model instead of ArduCopter SITL")
+    ap.add_argument("--url", default="tcp:127.0.0.1:5760")
     ap.add_argument("--noise", type=float, default=0.003)
     ap.add_argument("--latency", type=float, default=0.05)
     ap.add_argument("--ekf-height", action="store_true",
@@ -49,7 +49,7 @@ def main(argv=None):
         print(e)
 
     LOG_DIR.mkdir(exist_ok=True)
-    out = LOG_DIR / f"{cfg['mode']}_{a.terrain}_{'sim' if a.sim else 'px4'}_{time.strftime('%H%M%S')}.csv"
+    out = LOG_DIR / f"{cfg['mode']}_{a.terrain}_{'sim' if a.sim else 'ap'}_{time.strftime('%H%M%S')}.csv"
     fields = [f.name for f in dataclasses.fields(m.log[0])] + ["truth_m", "terrain"]
     with out.open("w", newline="") as fh:
         w = csv.writer(fh)

@@ -40,7 +40,7 @@ def test_full_course_no_floor_violation(mode, seed):
 
 @pytest.mark.parametrize("mode", ["20cm", "10cm"])
 def test_flat_tracking_rmse(mode):
-    # Includes the PX4-like drifting vz bias (sim_vehicle) that the I term must cancel.
+    # Includes the autopilot-like drifting vz bias (sim_vehicle) that the I term must cancel.
     cfg, m, result, truth, states, _ = fly(mode, terrain="flat", end_x=3.0)
     follow = states == "FOLLOW"
     rmse = float(np.sqrt(np.mean((truth[follow] - cfg["setpoint_m"]) ** 2)))
@@ -50,7 +50,7 @@ def test_flat_tracking_rmse(mode):
 def test_integrator_cancels_constant_bias():
     cfg = load_config("10cm")
     veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
-    veh.vz_bias = 0.06                                  # PX4 sinks 6 cm/s faster than commanded
+    veh.vz_bias = 0.06                                  # autopilot sinks 6 cm/s faster than commanded
     src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.0)
     m = Mission(cfg, veh, src, course_end_x=3.0)
     assert m.run() == "DONE"
@@ -149,7 +149,7 @@ def test_no_slope_feedforward_descent_at_a_down_step():
 
 
 def test_integrator_not_frozen_by_a_moderate_error():
-    """Landscape regression: with a 4.5 cm error (outside the old 3 cm band) the I term froze and PX4's
+    """Landscape regression: with a 4.5 cm error (outside the old 3 cm band) the I term froze and the autopilot's
     vz bias parked the drone 4.5 cm low. Now it must recover to within 1 cm."""
     cfg = load_config("10cm")
     veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
@@ -175,8 +175,8 @@ def test_landscape_closed_loop(mode, seed):
 
 
 @pytest.mark.parametrize("terrain", ["landscape", "course"])
-def test_no_height_ratchet_with_upward_px4_bias(terrain):
-    """PX4 SITL regression: with PX4 drifting upward (vz bias -6 cm/s) the 10 cm mode ratcheted up to
+def test_no_height_ratchet_with_upward_vz_bias(terrain):
+    """SITL regression (found in PX4 SITL, kept for ArduPilot): with the autopilot drifting upward (vz bias -6 cm/s) the 10 cm mode ratcheted up to
     ~1 m because descent was blocked whenever any higher surface was in view. Clearance must stay near
     the targets for the whole course."""
     cfg = load_config("10cm")
@@ -200,8 +200,8 @@ def test_gentle_ramp_no_windup_dip():
 
 
 @pytest.mark.parametrize("bias", [0.10, -0.10])
-def test_bias_observer_cancels_large_px4_bias(bias):
-    """PX4 sinks (or climbs) 10 cm/s faster than commanded: the observer must learn it within seconds."""
+def test_bias_observer_cancels_large_vz_bias(bias):
+    """The autopilot sinks (or climbs) 10 cm/s faster than commanded: the observer must learn it within seconds."""
     cfg = load_config("5cm")
     veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
     veh.vz_bias = bias
@@ -235,3 +235,43 @@ def test_6cm_mode_never_touches(terrain, seed):
     assert result == "DONE"
     air = np.isin(states, ["CLIMB", "FOLLOW", "END"])
     assert truth[air].min() > 0.01, truth[air].min()
+
+
+# --- ArduCopter GUIDED take-off (behaviour measured in ArduPilot SITL) ---
+
+def test_takeoff_uses_nav_takeoff_and_no_setpoints_before_liftoff():
+    """A velocity setpoint during the motor spool-up cancels ArduCopter's GUIDED take-off on the ground,
+    so the mission must send NAV_TAKEOFF once and no setpoints until it is near the take-off height."""
+    cfg = load_config("10cm")
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0)
+    calls = []
+    orig_takeoff, orig_vel = veh.takeoff, veh.send_velocity_ned
+    veh.takeoff = lambda alt: (calls.append(("takeoff", veh.t, alt)), orig_takeoff(alt))[1]
+    veh.send_velocity_ned = lambda *v: (calls.append(("vel", veh.t, -veh.p[2])), orig_vel(*v))[1]
+    src = FakeTerrainSource(cfg, terrain="flat", clock=veh.time, noise_m=0.0)
+    m = Mission(cfg, veh, src, course_end_x=1.0)
+    assert m.run() == "DONE", m.events
+    takeoffs = [c for c in calls if c[0] == "takeoff"]
+    assert len(takeoffs) == 1 and takeoffs[0][2] == pytest.approx(0.15)      # 10 cm + 5 cm, >= 0.15 m
+    first_vel = next(c for c in calls if c[0] == "vel")
+    assert first_vel[2] > 0.8 * 0.15                                       # only once near take-off height
+
+
+def test_takeoff_height_is_capped():
+    cfg = load_config("20cm")
+    m = Mission(cfg, SimVehicle(), DeadVision())
+    assert m.takeoff_alt_m == pytest.approx(0.25)
+    m.takeoff_max_height_m = 0.2
+    m.__post_init__()
+    assert m.takeoff_alt_m == pytest.approx(0.2)
+
+
+def test_sim_setpoint_before_liftoff_cancels_takeoff():
+    veh = SimVehicle(dt=0.05, vz_bias_std=0.0, wobble_m=0.0)
+    veh.start_guided(); veh.arm(); veh.takeoff(0.25)
+    for _ in range(20):                       # 1 s: still spooling
+        veh.step()
+    veh.send_velocity_ned(0, 0, -0.3)         # climb request on the ground: ignored, take-off cancelled
+    for _ in range(100):
+        veh.step()
+    assert veh.p[2] == 0.0

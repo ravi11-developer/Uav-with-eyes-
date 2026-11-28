@@ -6,11 +6,11 @@ Failsafes:
 - vision lost (no valid estimate for vision_timeout_s): hover (zero velocity);
   if still lost after 4x the timeout, land.
 - below failsafe floor: handled by the controller (stop + climb at max rate).
-- MAVLink link lost: PX4 itself (COM_OF_LOSS_T / NAV_RCL_ACT, see px4/params).
-- RC override (pilot leaves OFFBOARD): mission stops sending and ends as ABORT.
+- MAVLink link lost: ArduPilot itself (GUID_TIMEOUT, FS_GCS_ENABLE, FS_THR_ENABLE, see ardupilot/).
+- RC override (pilot flips the mode switch out of GUIDED): mission stops sending and ends as ABORT.
 
 The vehicle object is anything with the Vehicle interface below: flight/bridge.py
-(real PX4 / SITL over MAVLink) or sitl/sim_vehicle.py (fast Python model for tests).
+(real ArduCopter / SITL over MAVLink) or sitl/sim_vehicle.py (fast Python model for tests).
 """
 from __future__ import annotations
 
@@ -28,9 +28,10 @@ class Vehicle(Protocol):
     def attitude_rpy(self) -> tuple[float, float, float]: ...
     def position_ned(self) -> tuple[float, float, float]: ...
     def armed(self) -> bool: ...
-    def in_offboard(self) -> bool: ...
+    def in_guided(self) -> bool: ...
     def arm(self) -> None: ...
-    def start_offboard(self) -> None: ...
+    def start_guided(self) -> None: ...
+    def takeoff(self, alt_m: float) -> None: ...   # GUIDED take-off (MAV_CMD_NAV_TAKEOFF), height above arming
     def send_velocity_ned(self, vx: float, vy: float, vz: float) -> None: ...
     def send_distance_sensor(self, est: ClearanceEstimate) -> None: ...
     def land(self) -> None: ...
@@ -52,7 +53,7 @@ class LogRow:
     vz: float
     y: float = 0.0          # cross-track position (course frame, + right)
     vy: float = 0.0
-    bias_up: float = 0.0    # controller's estimate of PX4's extra climb rate (m/s, + = up)
+    bias_up: float = 0.0    # controller's estimate of the autopilot's extra climb rate (m/s, + = up)
 
 
 @dataclass
@@ -62,7 +63,7 @@ class Mission:
     source: ClearanceSource
     course_end_x: float = 6.2
     takeoff_clearance_m: float = 0.04       # lift-off detected above this
-    takeoff_speed_mps: float = 0.4
+    takeoff_min_m: float = 0.15             # NAV_TAKEOFF height: setpoint + 5 cm, within [min, max]
     takeoff_timeout_s: float = 20.0
     takeoff_max_height_m: float = 0.40      # blind climb limit (no valid vision yet): then hover until timeout
     settle_height_m: float = 0.08           # low setpoints: hover here first while the vz-bias observer converges
@@ -70,7 +71,7 @@ class Mission:
     hold_gain: float = 1.0                  # position hold (1/s) on the course line
     hold_max_mps: float = 0.15
     max_time_s: float = 300.0
-    pilot_starts: bool = False              # real drone: pilot arms + flips to OFFBOARD on the RC
+    pilot_starts: bool = False              # real drone: pilot arms + flips to GUIDED on the RC
     state: str = "TAKEOFF"
     log: list[LogRow] = field(default_factory=list)
     events: list[str] = field(default_factory=list)
@@ -82,6 +83,8 @@ class Mission:
         self._last_valid_t = None
         self._t0 = None
         self._land_t = None
+        self._takeoff_sent = False
+        self.takeoff_alt_m = min(self.takeoff_max_height_m, max(self.takeoff_min_m, self.cfg["setpoint_m"] + 0.05))
         self._land_confirmed = False
         self._x_hold = None
         self._climb_t = None
@@ -92,16 +95,15 @@ class Mission:
     def run(self) -> str:
         v = self.vehicle
         if self.pilot_starts:
-            # Stream zero setpoints + clearance until the pilot arms and selects OFFBOARD.
-            while not (v.armed() and v.in_offboard()):
+            # Stream the clearance (no setpoints: ArduPilot does not need them) until the pilot arms
+            # and selects GUIDED.
+            while not (v.armed() and v.in_guided()):
                 v.send_distance_sensor(self.source.update(v.attitude_rpy(), v.position_ned()))
-                v.send_velocity_ned(0, 0, 0)
                 v.step()
-            self._event(v.time(), "pilot armed + OFFBOARD -> TAKEOFF")
+            self._event(v.time(), "pilot armed + GUIDED -> TAKEOFF")
         else:
+            v.start_guided()
             v.arm()
-            v.send_velocity_ned(0, 0, 0)    # PX4 needs setpoints streaming before OFFBOARD
-            v.start_offboard()
         self._t0 = v.time()
         while self.state not in ("DONE", "ABORT"):
             self.tick()
@@ -118,19 +120,19 @@ class Mission:
             self._last_valid_t = t
         lost_for = math.inf if self._last_valid_t is None else t - self._last_valid_t
 
-        if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END") and not v.in_offboard():
-            self._event(t, "pilot left OFFBOARD (RC override) -> ABORT")
+        if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END") and not v.in_guided():
+            self._event(t, "pilot left GUIDED (RC override) -> ABORT")
             self.state = "ABORT"
             return
         if self.state == "LAND" and v.armed() and not v.in_land_mode():
-            # LAND is sent only until PX4 confirms it. Any other mode after that means the pilot
+            # LAND is sent only until ArduPilot confirms it. Any other mode after that means the pilot
             # switched modes to take over: never force LAND back on them.
             if self._land_confirmed:
                 self._event(t, "pilot left LAND (RC override) -> ABORT")
                 self.state = "ABORT"
                 return
             if self._land_t is not None and t - self._land_t > 3.0:
-                self._event(t, "PX4 did not enter LAND in 3 s -> ABORT (pilot: land manually)")
+                self._event(t, "ArduPilot did not enter LAND in 3 s -> ABORT (pilot: land manually)")
                 self.state = "ABORT"
                 return
         if t - self._t0 > self.max_time_s and self.state not in ("LAND", "DONE"):
@@ -141,13 +143,17 @@ class Mission:
         phase = "-"
         target = self.cfg["setpoint_m"]
         if self.state == "TAKEOFF":
-            # PX4 only starts an offboard takeoff for a climb setpoint faster than 0.3 m/s.
-            vz = -self.takeoff_speed_mps
-            if -pos[2] > self.takeoff_max_height_m:
-                vz = 0.0                     # no valid vision yet: do not climb blind (ceiling!)
-                phase = "TAKEOFF_HOLD"
-            if est.valid and est.clearance_m > self.takeoff_clearance_m:
-                self.ctrl.observe(est, self.dt, -vz)   # airborne: start learning PX4's vz bias now
+            # ArduCopter GUIDED lifts off only with NAV_TAKEOFF, and a velocity setpoint during the motor
+            # spool-up replaces the take-off while still on the ground (SITL). So: take-off command once, no
+            # setpoints until the drone is near the take-off height (<= 0.4 m: never a blind climb into the
+            # ceiling), then the clearance controller takes over.
+            phase = "TAKEOFF"
+            if not self._takeoff_sent:
+                v.takeoff(self.takeoff_alt_m)
+                self._takeoff_sent = True
+                self._event(t, f"NAV_TAKEOFF to {self.takeoff_alt_m:.2f} m")
+            if (est.valid and est.clearance_m > self.takeoff_clearance_m
+                    and -pos[2] > 0.8 * self.takeoff_alt_m):
                 self._climb_t = t
                 self.state = "CLIMB"
                 self._event(t, "airborne -> CLIMB")
@@ -164,7 +170,7 @@ class Mission:
                 phase = "POSITION_STALE_HOVER"       # no EKF position: the terrain map has no x
             else:
                 # Settle: below settle_height_m the first seconds after lift-off would be flown with an unknown
-                # PX4 vz bias (harsh sim: up to 15 cm/s sink) and touched the start pad. Hover higher first.
+                # autopilot vz bias (harsh sim: up to 15 cm/s sink) and touched the start pad. Hover higher first.
                 settling = (self.state == "CLIMB" and self._climb_t is not None and t - self._climb_t < self.settle_s)
                 if self.state == "CLIMB":
                     self.ctrl.sp = max(self.cfg["setpoint_m"], self.settle_height_m) if settling else self.cfg["setpoint_m"]
@@ -184,12 +190,12 @@ class Mission:
             if v.in_land_mode():
                 self._land_confirmed = True
             elif not self._land_confirmed:
-                v.land()                     # (re)send only until PX4 confirms LAND
+                v.land()                     # (re)send only until ArduPilot confirms LAND
             if not v.armed():
                 self.state = "DONE"
                 self._event(t, "landed + disarmed -> DONE")
         vy = 0.0
-        if self.state in ("TAKEOFF", "CLIMB", "FOLLOW", "END"):
+        if self.state in ("CLIMB", "FOLLOW", "END"):     # TAKEOFF: ArduPilot holds position itself
             # Stay on the course line: cross-track hold (y = 0), and along-track hold whenever the
             # controller stops forward motion (take-off, climb, stop-climb-go, vision-lost hover).
             # Without it, wind / estimate drift walks the drone sideways off the boxes.

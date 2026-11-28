@@ -3,7 +3,7 @@
     python -m tools.clearance_limit --out reports/clearance_limit.md       (~10 min on 12 cores)
     python -m tools.clearance_limit --setpoints 0.06 0.05 --terrains sudden obstacles --quick
 
-Fake-source closed loop (Python vehicle model with PX4-like vz bias). A lower mode is the 10 cm mode with the
+Fake-source closed loop (Python vehicle model with an autopilot-like vz bias). A lower mode is the 10 cm mode with the
 setpoint changed and the failsafe floor at half the setpoint. Per flight:
 - touch: TRUE clearance <= 0 (gear on a box or the floor) anywhere after lift-off (CLIMB, FOLLOW, END),
 - min: lowest TRUE clearance once at the setpoint (FOLLOW, END), below_floor: share of FOLLOW ticks under the failsafe floor,

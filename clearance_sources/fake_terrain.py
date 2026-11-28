@@ -1,8 +1,8 @@
 """A2: fake terrain clearance source for SITL (no Gazebo world needed).
 
 The course is 1-D along world +x (north). The drone flies along +x with yaw 0.
-Gear-bottom height above the floor is -z_ned, because PX4 sets local z = 0 on the
-ground at arming with the gear touching the floor.
+Gear-bottom height above the floor is -z_ned, because the bridge (flight/bridge.py) takes the position at
+arming as the origin, with the gear touching the floor.
 
 clearance = gear height - highest terrain under the footprint + noise, delayed by latency.
 """

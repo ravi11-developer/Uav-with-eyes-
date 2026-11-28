@@ -1,7 +1,7 @@
 """C2 software-in-the-loop: the full vision pipeline closes the loop.
 
     python -m sitl.run_sil --mode 10cm              # Python vehicle model, sim time (fast)
-    python -m sitl.run_sil --mode 10cm --px4        # PX4 SITL (sitl/fresh_px4.sh first), real time
+    python -m sitl.run_sil --mode 10cm --ap         # ArduCopter SITL (sitl/fresh_ardupilot.sh first), real time
 
 Each control tick: vehicle TRUE pose -> sim/stereo_renderer (what the Arducam would see) ->
 VisionSource (SGBM -> terrain map -> filter) -> controller/mission -> vehicle. The fake-terrain
@@ -29,8 +29,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default=None)
     ap.add_argument("--terrain", default="course")
-    ap.add_argument("--px4", action="store_true")
-    ap.add_argument("--url", default="udpin:0.0.0.0:14540")
+    ap.add_argument("--ap", action="store_true", help="ArduCopter SITL instead of the Python model")
+    ap.add_argument("--url", default="tcp:127.0.0.1:5760")
     ap.add_argument("--no-dots", action="store_true")
     ap.add_argument("--texture", default="cardboard")
     ap.add_argument("--rate", type=float, default=None, help="control rate (default config rate_hz)")
@@ -40,7 +40,7 @@ def main(argv=None):
     cfg = load_config(a.mode)
     if a.rate:
         cfg["rate_hz"] = a.rate
-    if a.px4:
+    if a.ap:
         from flight.bridge import MavlinkBridge
         veh = MavlinkBridge(a.url, rate_hz=cfg["rate_hz"], ground_truth=True)
     else:
@@ -56,7 +56,7 @@ def main(argv=None):
     for e in m.events:
         print(e)
     LOG_DIR.mkdir(exist_ok=True)
-    out = LOG_DIR / f"{cfg['mode']}_{a.terrain}_sil{'-px4' if a.px4 else ''}{'-nodots' if a.no_dots else ''}_{time.strftime('%H%M%S')}.csv"
+    out = LOG_DIR / f"{cfg['mode']}_{a.terrain}_sil{'-ap' if a.ap else ''}{'-nodots' if a.no_dots else ''}_{time.strftime('%H%M%S')}.csv"
     with out.open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow([f.name for f in dataclasses.fields(m.log[0])] + ["truth_m", "terrain"])
@@ -69,7 +69,7 @@ def main(argv=None):
     print(f"FOLLOW: min TRUE clearance {tr.min():.3f} m (floor {cfg['failsafe_floor_m']}), vision-truth p95 "
           f"{np.nanpercentile(np.abs(est - tr), 95):.4f} m, max optimistic {np.nanmax(est - tr):+.4f} m, "
           f"{wall / len(m.log) * 1000:.0f} ms/tick")
-    if a.px4:
+    if a.ap:
         veh.close()
     return 0 if result == "DONE" else 1
 

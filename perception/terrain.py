@@ -8,7 +8,7 @@ are seen ahead, stored by world x, and used when the drone is above them.
 
 Why vision-registered height: the map lives in its own vertical frame. Each new profile is aligned
 to the already-mapped overlap ahead (median height offset) which gives the gear height in the map
-frame (1-D visual odometry in z). PX4's baro height drifts (SITL: vz errors up to 6.6 cm/s) and is
+frame (1-D visual odometry in z). The autopilot's baro height drifts (SITL: vz errors of several cm/s) and is
 only a fallback when the overlap is too small. Horizontal x comes from the EKF/flow position.
 """
 from __future__ import annotations
