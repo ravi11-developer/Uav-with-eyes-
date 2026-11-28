@@ -1,7 +1,7 @@
 # Perception report (B7)
 
 Written by Claude A (Claude B had no repo access overnight). Reproduce: `python -m tools.eval_perception` (~6 min),
-`python -m sitl.run_sil --mode 10cm [--px4]` for closed-loop runs. Raw numbers: `reports/perception/results.json`.
+`python -m sitl.run_sil --mode 10cm [--ap]` for closed-loop runs (`--ap`: ArduCopter SITL). Raw numbers: `reports/perception/results.json`.
 
 **Everything here is on synthetic images** (`sim/stereo_renderer.py`: exact Arducam B0266 geometry, procedural
 cardboard texture, simulated 850 nm dot projector, ideal rectification). Real cardboard, real lenses, vibration and
@@ -70,11 +70,16 @@ Along the drone's real closed-loop path (sim mission), every 3rd frame. Error = 
 - ⇒ **Recommendation: always fly with the projector on.** Plain-cardboard runs are for the report's comparison only.
 
 ## 4. Closed loop (software-in-the-loop, C2)
-Renderer at the true pose → vision → controller → PX4 SITL (real time, 14 Hz):
-| mode | result | min TRUE clearance | floor | vision max optimistic |
-|---|---|---|---|---|
-| 10 cm | course complete | **6.7 cm** | 5 cm | +0.08 cm |
-| 20 cm | course complete | **17.5 cm** | 10 cm | +0.11 cm |
+Renderer at the true pose → vision → controller → **ArduCopter 4.7.3 SITL** (real time; nominal 15 Hz, the laptop's
+renderer keeps it near 10–11 Hz). From the acceptance run, `reports/verification/summary.md`, 28 Nov 2026:
+| mode | course | result | min TRUE clearance | floor | vision max optimistic |
+|---|---|---|---|---|---|
+| 10 cm | boxes course | course complete | **7.6 cm** | 5 cm | +0.21 cm |
+| 10 cm | landscape | course complete | **7.7 cm** | 5 cm | +0.27 cm |
+| 15 cm | boxes course | course complete | **12.8 cm** | 7.5 cm | +0.27 cm |
+| 20 cm | boxes course | course complete | **17.8 cm** | 10 cm | +0.17 cm |
+
+(Before the autopilot switch, the same loop with PX4 SITL gave 6.7 cm at 10 cm and 17.5 cm at 20 cm.)
 
 ## 5. Speed
 | stage | laptop (1 core) | Pi 5 estimate |

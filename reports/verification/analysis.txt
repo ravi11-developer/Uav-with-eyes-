@@ -1,0 +1,133 @@
+20cm_course_ap_141231: RMSE 3.97 cm, min 17.9 cm (floor 0.1), violations 0
+    flat               RMSE  4.36 cm  min  17.9 cm
+    box 5 cm           RMSE  2.55 cm  min  20.2 cm
+    box 10 cm          RMSE  2.25 cm  min  19.7 cm
+    box 15 cm          RMSE  2.25 cm  min  19.8 cm
+    box 20 cm          RMSE  0.70 cm  min  19.4 cm
+    ramp 25 deg        RMSE  7.52 cm  min  21.4 cm
+    ramp top           RMSE  1.54 cm  min  19.7 cm
+    narrow box 10 cm   RMSE  1.29 cm  min  18.1 cm
+20cm_course_sil-ap_141400: RMSE 4.05 cm, min 17.8 cm (floor 0.1), violations 0
+    flat               RMSE  4.82 cm  min  17.8 cm
+    box 5 cm           RMSE  2.44 cm  min  18.9 cm
+    box 10 cm          RMSE  2.23 cm  min  19.5 cm
+    box 15 cm          RMSE  1.97 cm  min  19.9 cm
+    box 20 cm          RMSE  0.53 cm  min  19.5 cm
+    ramp 25 deg        RMSE  6.11 cm  min  22.5 cm
+    ramp top           RMSE  1.48 cm  min  17.9 cm
+    narrow box 10 cm   RMSE  1.31 cm  min  18.0 cm
+15cm_course_ap_141543: RMSE 3.98 cm, min 13.2 cm (floor 0.075), violations 0
+    flat               RMSE  4.97 cm  min  13.2 cm
+    box 5 cm           RMSE  1.06 cm  min  14.7 cm
+    box 10 cm          RMSE  0.74 cm  min  14.1 cm
+    box 15 cm          RMSE  1.02 cm  min  14.6 cm
+    box 20 cm          RMSE  1.35 cm  min  13.9 cm
+    ramp 25 deg        RMSE  3.42 cm  min  16.6 cm
+    ramp top           RMSE  0.82 cm  min  13.9 cm
+    narrow box 10 cm   RMSE  0.78 cm  min  14.5 cm
+15cm_course_sil-ap_141726: RMSE 3.68 cm, min 12.8 cm (floor 0.075), violations 0
+    flat               RMSE  4.59 cm  min  12.9 cm
+    box 5 cm           RMSE  1.10 cm  min  13.6 cm
+    box 10 cm          RMSE  1.58 cm  min  12.8 cm
+    box 15 cm          RMSE  0.97 cm  min  13.5 cm
+    box 20 cm          RMSE  0.48 cm  min  14.3 cm
+    ramp 25 deg        RMSE  2.57 cm  min  13.2 cm
+    ramp top           RMSE  0.92 cm  min  13.1 cm
+    narrow box 10 cm   RMSE  2.09 cm  min  15.1 cm
+10cm_course_ap_141927: RMSE 3.84 cm, min 7.5 cm (floor 0.05), violations 0
+    flat               RMSE  4.92 cm  min   7.6 cm
+    box 5 cm           RMSE  0.58 cm  min   9.2 cm
+    box 10 cm          RMSE  0.49 cm  min   9.3 cm
+    box 15 cm          RMSE  0.58 cm  min   8.9 cm
+    box 20 cm          RMSE  0.58 cm  min   9.3 cm
+    ramp 25 deg        RMSE  2.33 cm  min  11.2 cm
+    ramp top           RMSE  1.06 cm  min   8.0 cm
+    narrow box 10 cm   RMSE  1.80 cm  min   7.5 cm
+10cm_course_sil-ap_142130: RMSE 3.90 cm, min 7.6 cm (floor 0.05), violations 0
+    flat               RMSE  5.00 cm  min   8.4 cm
+    box 5 cm           RMSE  0.43 cm  min   8.9 cm
+    box 10 cm          RMSE  0.83 cm  min   7.7 cm
+    box 15 cm          RMSE  0.28 cm  min   9.2 cm
+    box 20 cm          RMSE  0.24 cm  min   9.8 cm
+    ramp 25 deg        RMSE  1.77 cm  min   8.5 cm
+    ramp top           RMSE  0.46 cm  min   9.0 cm
+    narrow box 10 cm   RMSE  1.78 cm  min   7.6 cm
+20cm_landscape_ap_142258: RMSE 3.40 cm, min 17.2 cm (floor 0.1), violations 0
+    flat               RMSE  3.41 cm  min  17.7 cm
+    step 5 cm          RMSE  2.25 cm  min  20.6 cm
+    step 10 cm         RMSE  3.01 cm  min  19.5 cm
+    step 15 cm         RMSE  2.74 cm  min  20.4 cm
+    ramp up 25 deg     RMSE  5.74 cm  min  24.1 cm
+    plateau 20 cm      RMSE  1.93 cm  min  18.5 cm
+    step down 10 cm    RMSE  5.77 cm  min  19.0 cm
+    ramp down 25 deg   RMSE  1.20 cm  min  18.9 cm
+    ramp up 25 deg     RMSE  5.36 cm  min  22.2 cm
+    plateau 15 cm      RMSE  2.10 cm  min  17.2 cm
+    step down 5 cm     RMSE  2.55 cm  min  19.4 cm
+    narrow box 10 cm   RMSE  1.20 cm  min  18.2 cm
+20cm_landscape_sil-ap_142425: RMSE 3.11 cm, min 16.3 cm (floor 0.1), violations 0
+    flat               RMSE  3.25 cm  min  16.3 cm
+    step 5 cm          RMSE  2.16 cm  min  21.4 cm
+    step 10 cm         RMSE  1.31 cm  min  21.9 cm
+    step 15 cm         RMSE  2.11 cm  min  24.2 cm
+    ramp up 25 deg     RMSE  3.84 cm  min  22.0 cm
+    plateau 20 cm      RMSE  0.98 cm  min  18.0 cm
+    step down 10 cm    RMSE  5.99 cm  min  19.1 cm
+    ramp down 25 deg   RMSE  1.54 cm  min  18.7 cm
+    ramp up 25 deg     RMSE  5.42 cm  min  19.4 cm
+    plateau 15 cm      RMSE  1.28 cm  min  17.6 cm
+    step down 5 cm     RMSE  2.89 cm  min  19.2 cm
+    narrow box 10 cm   RMSE  1.51 cm  min  18.0 cm
+15cm_landscape_ap_142605: RMSE 2.91 cm, min 12.5 cm (floor 0.075), violations 0
+    flat               RMSE  2.86 cm  min  13.7 cm
+    step 5 cm          RMSE  2.69 cm  min  15.5 cm
+    step 10 cm         RMSE  2.21 cm  min  15.5 cm
+    step 15 cm         RMSE  1.63 cm  min  17.1 cm
+    ramp up 25 deg     RMSE  1.39 cm  min  16.0 cm
+    plateau 20 cm      RMSE  1.58 cm  min  12.5 cm
+    step down 10 cm    RMSE  4.65 cm  min  13.5 cm
+    ramp down 25 deg   RMSE  1.14 cm  min  15.2 cm
+    ramp up 25 deg     RMSE  4.19 cm  min  16.8 cm
+    plateau 15 cm      RMSE  1.02 cm  min  14.0 cm
+    step down 5 cm     RMSE  5.06 cm  min  13.6 cm
+    narrow box 10 cm   RMSE  1.79 cm  min  16.4 cm
+15cm_landscape_sil-ap_142748: RMSE 2.86 cm, min 13.1 cm (floor 0.075), violations 0
+    flat               RMSE  2.93 cm  min  13.7 cm
+    step 5 cm          RMSE  2.39 cm  min  14.1 cm
+    step 10 cm         RMSE  2.39 cm  min  14.3 cm
+    step 15 cm         RMSE  2.33 cm  min  14.4 cm
+    ramp up 25 deg     RMSE  2.10 cm  min  15.7 cm
+    plateau 20 cm      RMSE  0.47 cm  min  13.9 cm
+    step down 10 cm    RMSE  4.99 cm  min  13.7 cm
+    ramp down 25 deg   RMSE  1.17 cm  min  14.5 cm
+    ramp up 25 deg     RMSE  2.71 cm  min  13.4 cm
+    plateau 15 cm      RMSE  0.81 cm  min  13.1 cm
+    step down 5 cm     RMSE  5.31 cm  min  14.6 cm
+    narrow box 10 cm   RMSE  1.49 cm  min  14.9 cm
+10cm_landscape_ap_142949: RMSE 2.27 cm, min 7.2 cm (floor 0.05), violations 0
+    flat               RMSE  2.37 cm  min   7.2 cm
+    step 5 cm          RMSE  1.66 cm  min  10.0 cm
+    step 10 cm         RMSE  1.87 cm  min   9.2 cm
+    step 15 cm         RMSE  1.60 cm  min  10.2 cm
+    ramp up 25 deg     RMSE  1.60 cm  min  10.4 cm
+    plateau 20 cm      RMSE  1.04 cm  min   7.6 cm
+    step down 10 cm    RMSE  4.02 cm  min   8.9 cm
+    ramp down 25 deg   RMSE  1.69 cm  min   8.5 cm
+    ramp up 25 deg     RMSE  2.05 cm  min  11.0 cm
+    plateau 15 cm      RMSE  1.16 cm  min   7.7 cm
+    step down 5 cm     RMSE  3.72 cm  min   8.6 cm
+    narrow box 10 cm   RMSE  1.47 cm  min   8.0 cm
+10cm_landscape_sil-ap_143151: RMSE 2.43 cm, min 7.7 cm (floor 0.05), violations 0
+    flat               RMSE  2.55 cm  min   7.7 cm
+    step 5 cm          RMSE  1.90 cm  min   9.2 cm
+    step 10 cm         RMSE  2.00 cm  min   9.1 cm
+    step 15 cm         RMSE  1.96 cm  min   8.7 cm
+    ramp up 25 deg     RMSE  1.30 cm  min   8.9 cm
+    plateau 20 cm      RMSE  0.26 cm  min   9.0 cm
+    step down 10 cm    RMSE  4.28 cm  min   8.7 cm
+    ramp down 25 deg   RMSE  1.48 cm  min   8.8 cm
+    ramp up 25 deg     RMSE  2.02 cm  min   8.9 cm
+    plateau 15 cm      RMSE  0.42 cm  min   9.0 cm
+    step down 5 cm     RMSE  4.35 cm  min   8.8 cm
+    narrow box 10 cm   RMSE  0.75 cm  min   8.9 cm
+wrote reports/verification/summary.json

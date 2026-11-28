@@ -1,329 +1,330 @@
 # Clearance limit sweep
 
-## Result (31 Oct 2026)
+## Result (28 Nov 2026, after the switch to ArduCopter)
 
-**Practical limit: 6 cm** (setpoint, gear bottom to terrain). **5 cm works but is marginal; 4 cm is not safe.**
+**Practical limit with ArduCopter: 8 cm** (setpoint, gear bottom to terrain). **6 cm only with an ideal sensor; 5 cm
+is not safe.** The project target, 10 cm, has margin everywhere (ArduCopter SITL acceptance: min 7.2–7.7 cm over the
+5 cm floor, `reports/verification/summary.md`). The PX4-era result (practical limit 6 cm) does **not** carry over.
 
-| setpoint | fake source, nominal (116 flights) | fake source, harsh (116 flights) | vision in the loop, harsh (10 flights) | PX4 SITL + vision (logged + video) |
-|---|---|---|---|---|
-| 6 cm | 0 touches, min 2.3 cm | 0 touches, min 0.7 cm | 0 touches, min 2.6 cm | 4/4 DONE, min 3.5-4.6 cm, 0 floor violations |
-| 5 cm | 0 touches, min 1.8 cm | 0 touches, min 0.2 cm | 0 touches, min 2.2 cm | 6/6 DONE, min 2.0-3.5 cm, **3 ticks under the 2.5 cm floor** (stairs) |
-| 4 cm | 0 touches, min 1.1 cm | **15 touches** | - | - |
-| 3 cm | 0 touches, min 0.4 cm | **75 touches** | - | - |
+| setpoint (floor) | Python model, nominal / harsh (116 flights each) | ArduCopter SITL, fake source (`sudden` / `obstacles`) | ArduCopter SITL, vision in the loop (`sudden` / `obstacles`) |
+|---|---|---|---|
+| 10 cm (5 cm) | 0 / 0 touches, min 6.1 / 4.1 cm | acceptance: min 7.2–7.5 cm (course, landscape) | acceptance: min 7.6–7.7 cm (course, landscape) |
+| 8 cm (4 cm) | 0 / 0 touches, min 4.1 / 2.1 cm | min 5.7 / 4.8 cm, 0 floor violations | min 5.0 / 3.9 cm, 1 tick under the floor, no touch |
+| 6 cm (3 cm) | 0 / 0 touches, min 2.5 / 0.4 cm | min 3.5 / 2.9 cm, 2 ticks under the floor | **1.7 cm** (10 ticks under the floor) / oscillated in CLIMB, never reached FOLLOW |
+| 5 cm (2.5 cm) | 0 / **3** touches | min 0.7 / 0.4 cm, under the floor | **touched** (−1.5 cm) / **touched down** in CLIMB, landed by the failsafe |
+| 4 cm | 0 / **24** touches | – | – |
+| 3 cm | **3** / **82** touches | – | – |
 
-Harsh = 0.1 s camera latency, 6 mm noise, PX4 vz-bias sigma 8 cm/s, 5 mm height wobble. The limit is set by height
-wobble + latency + PX4's vertical-speed drift, **not by vision** (vision never more than 0.65 cm optimistic, even at 3 cm).
+SITL logs and plots: `reports/clearance_limit_ap/` (the analyser covers FOLLOW only; the 5 cm `obstacles` vision
+flight touched down before FOLLOW and was landed, so its "min 6.0 cm" there is not a pass).
 
-**Error (FOLLOW, true clearance - setpoint), mean over all terrains:** RMSE 3.8 cm (nominal) / 4.9 cm (harsh), mean
-error +1.6 / +2.3 cm (the drone flies *high* on average: it climbs before every up-step on purpose and descends
-after drops at max 0.15 m/s). Tracking RMSE against the controller's own target (which includes those planned
-climbs): 2.5 / 3.8 cm. Over flat ground alone the error is < 1 cm.
+**Why the limit rose compared with PX4 SITL (6 cm):**
+1. ArduCopter's GUIDED vertical response: velocity steps are slew-limited by `WP_ACC_Z` and follow τ ≈ 0.35 s, and
+   the drone kept sinking for ~0.4 s after the command reached zero. At 6 cm the 3 cm floor sits inside that
+   overshoot. FLOOR's full-rate climb then turns it into a ±6 cm limit cycle (`WP_ACC_Z 2` did not remove it).
+2. In SITL the vision-in-the-loop runs are limited by the laptop's image renderer (84–103 ms per tick, so ~10 Hz
+   instead of 15–20 Hz). That adds latency the Pi's own pipeline should not have.
+3. A touch-down now ends the flight (ArduCopter's land detector; GUIDED then ignores setpoints). Before, the model
+   let the drone skid along the floor and carry on.
 
-**Controller changes that made this possible** (before: 6 cm touched in harsh, 5 cm touched in 38 of 116):
-1. Disturbance observer for PX4's vz bias (`flight/controller.py`): compares the vision height rate with a model of
-   PX4's response to our command and cancels the difference. The I term alone was slow, frozen in FLOOR, and was
-   often wound the *wrong* way (-0.09 m/s while PX4 sank 0.10 m/s).
-2. Settle hover (`flight/mission.py`): below 8 cm the drone first hovers 2 s at 8 cm while the observer learns
-   (29 of the remaining touches were the drone settling back on the start pad).
-3. Anti-windup when the "no descent before an up-step" rule overrides the PID (gentle-ramp dip, 10 cm: 4.7 cm).
-4. Uphill slope feed-forward is only disabled by a *close* drop, not any drop in view.
-5. Fake source reports the Kalman-filtered height rate, like the vision pipeline (was a noisy clearance derivative).
+**Found and fixed on the way:** after a touch-down ArduCopter sat armed on the floor because GUIDED ignored every
+climb command. The mission now reads the land detector and switches to LAND after 1 s (`flight/mission.py`).
 
-Tried and dropped (no measurable gain): descent envelope (v_down <= (clearance - floor) / 0.5 s), observer gating
-during transients, faster descent 0.20-0.25 m/s (RMSE -0.7 cm but touches at 5-6 cm in harsh).
+**Before trying below 10 cm on hardware** (`docs/test_plan.md` T12): measure the Pi's end-to-end latency (≤ 0.1 s)
+and ArduCopter's vz tracking error (σ ≤ 8 cm/s) from the `.bin`, and try 8 cm only. Below 8 cm needs a faster or
+gentler vertical loop (e.g. a softer FLOOR response, or tuned `PSC_D_*` / `WP_ACC_Z`), tested in SITL first.
 
-**Before trying below 10 cm on hardware** (docs/test_plan.md T12): measure Pi end-to-end latency (<= 0.1 s) and PX4
-vz tracking error (sigma <= 8 cm/s). Videos: `reports/demo/limit/`. PX4 logs analysis: `reports/clearance_limit_px4/`.
+The sweep below uses the Python vehicle model updated for ArduCopter (τ 0.35 s, NAV_TAKEOFF, touch-down = landed).
 
-Generated by `python -m tools.clearance_limit`: 29 terrains x seeds [1, 2, 3, 4] x conditions (nominal: {'latency': 0.05, 'noise': 0.003, 'bias': 0.04, 'wobble': 0.003}, harsh: {'latency': 0.1, 'noise': 0.006, 'bias': 0.08, 'wobble': 0.005}). Error = TRUE clearance - setpoint in FOLLOW. Touch = TRUE clearance <= 0. Run time 175 s.
+Generated by `python -m tools.clearance_limit`: 29 terrains x seeds [1, 2, 3, 4] x conditions (nominal: {'latency': 0.05, 'noise': 0.003, 'bias': 0.04, 'wobble': 0.003}, harsh: {'latency': 0.1, 'noise': 0.006, 'bias': 0.08, 'wobble': 0.005}). Error = TRUE clearance - setpoint in FOLLOW. Touch = TRUE clearance <= 0. Run time 131 s.
 
 | setpoint | conditions | flights | completed | touches | worst min | under floor (worst run) | RMSE | mean error | mean abs error | tracking RMSE (vs target) | worst place |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 20 cm | nominal | 116 | 116 | 0 | 16.1 cm | 0.0 % | 5.45 cm | +3.30 cm | 3.73 cm | 3.00 cm | landscape: plateau 15 cm |
-| 20 cm | harsh | 116 | 116 | 0 | 11.6 cm | 0.0 % | 6.11 cm | +3.81 cm | 4.44 cm | 4.11 cm | random6: random box 4 cm |
-| 15 cm | nominal | 116 | 116 | 0 | 11.3 cm | 0.0 % | 4.22 cm | +2.10 cm | 2.59 cm | 2.76 cm | random2: random box 20 cm |
-| 15 cm | harsh | 116 | 116 | 0 | 6.8 cm | 1.2 % | 4.85 cm | +2.53 cm | 3.27 cm | 3.62 cm | random4: random ramp up |
-| 10 cm | nominal | 116 | 116 | 0 | 5.8 cm | 0.0 % | 3.80 cm | +1.64 cm | 2.17 cm | 2.49 cm | ramp35: flat |
-| 10 cm | harsh | 116 | 116 | 0 | 3.6 cm | 1.6 % | 4.98 cm | +2.42 cm | 3.15 cm | 3.95 cm | obstacles: flat |
-| 8 cm | nominal | 116 | 116 | 0 | 3.9 cm | 0.2 % | 3.80 cm | +1.62 cm | 2.17 cm | 2.49 cm | ramp35: flat |
-| 8 cm | harsh | 116 | 116 | 0 | 1.7 cm | 2.0 % | 4.95 cm | +2.35 cm | 3.11 cm | 3.92 cm | obstacles: flat |
-| 6 cm | nominal | 116 | 116 | 0 | 2.3 cm | 1.2 % | 3.79 cm | +1.60 cm | 2.17 cm | 2.48 cm | ramp35: flat |
-| 6 cm | harsh | 116 | 116 | 0 | 0.7 cm | 6.3 % | 4.88 cm | +2.31 cm | 3.07 cm | 3.84 cm | random4: random ramp up |
-| 5 cm | nominal | 116 | 116 | 0 | 1.8 cm | 1.3 % | 3.79 cm | +1.57 cm | 2.17 cm | 2.47 cm | ramp35: flat |
-| 5 cm | harsh | 116 | 116 | 0 | 0.2 cm | 13.5 % | 4.86 cm | +2.23 cm | 3.02 cm | 3.83 cm | random4: flat |
-| 4 cm | nominal | 116 | 116 | 0 | 1.1 cm | 2.3 % | 3.78 cm | +1.55 cm | 2.16 cm | 2.47 cm | slopes: slanted box 5->15 cm |
-| 4 cm | harsh | 116 | 116 | 15 | -0.7 cm | 20.3 % | 4.72 cm | +2.11 cm | 2.91 cm | 3.83 cm | sudden: step 20 cm after drop |
-| 3 cm | nominal | 116 | 116 | 0 | 0.4 cm | 5.4 % | 3.72 cm | +1.51 cm | 2.08 cm | 2.44 cm | ramp45: flat |
-| 3 cm | harsh | 116 | 116 | 75 | -2.5 cm | 24.5 % | 4.69 cm | +2.14 cm | 2.91 cm | 3.87 cm | random8: flat |
+| 20 cm | nominal | 116 | 116 | 0 | 16.5 cm | 0.0 % | 5.42 cm | +3.10 cm | 3.70 cm | 3.09 cm | ramp25: ramp top |
+| 20 cm | harsh | 116 | 116 | 0 | 13.3 cm | 0.0 % | 6.24 cm | +3.83 cm | 4.57 cm | 4.30 cm | random6: random ramp up |
+| 15 cm | nominal | 116 | 116 | 0 | 10.9 cm | 0.0 % | 4.29 cm | +2.05 cm | 2.65 cm | 2.91 cm | random8: random box 3 cm |
+| 15 cm | harsh | 116 | 116 | 0 | 6.2 cm | 0.8 % | 5.10 cm | +2.72 cm | 3.48 cm | 4.04 cm | obstacles: stair 10 cm |
+| 10 cm | nominal | 116 | 116 | 0 | 6.1 cm | 0.0 % | 3.88 cm | +1.64 cm | 2.26 cm | 2.56 cm | random8: random box 3 cm |
+| 10 cm | harsh | 116 | 116 | 0 | 4.1 cm | 0.8 % | 5.06 cm | +2.34 cm | 3.23 cm | 4.15 cm | obstacles: flat |
+| 8 cm | nominal | 116 | 116 | 0 | 4.1 cm | 0.0 % | 3.88 cm | +1.64 cm | 2.26 cm | 2.56 cm | obstacles: flat |
+| 8 cm | harsh | 116 | 116 | 0 | 2.1 cm | 1.0 % | 5.04 cm | +2.30 cm | 3.21 cm | 4.14 cm | obstacles: flat |
+| 6 cm | nominal | 116 | 116 | 0 | 2.5 cm | 0.9 % | 3.87 cm | +1.62 cm | 2.25 cm | 2.56 cm | ramp35: flat |
+| 6 cm | harsh | 116 | 116 | 0 | 0.4 cm | 4.2 % | 4.96 cm | +2.22 cm | 3.13 cm | 4.03 cm | random8: flat |
+| 5 cm | nominal | 116 | 116 | 0 | 1.7 cm | 1.6 % | 3.86 cm | +1.59 cm | 2.23 cm | 2.54 cm | low_bump: flat |
+| 5 cm | harsh | 116 | 116 | 3 | -1.1 cm | 13.3 % | 4.93 cm | +2.12 cm | 3.06 cm | 3.98 cm | obstacles: flat |
+| 4 cm | nominal | 116 | 116 | 0 | 1.3 cm | 3.1 % | 3.82 cm | +1.54 cm | 2.20 cm | 2.51 cm | wedge: flat |
+| 4 cm | harsh | 116 | 116 | 24 | -1.7 cm | 21.9 % | 4.95 cm | +2.15 cm | 3.12 cm | 3.96 cm | random3: flat |
+| 3 cm | nominal | 116 | 116 | 3 | -0.3 cm | 9.3 % | 3.75 cm | +1.50 cm | 2.14 cm | 2.46 cm | random8: flat |
+| 3 cm | harsh | 116 | 116 | 82 | -2.2 cm | 28.9 % | 4.95 cm | +2.20 cm | 3.11 cm | 4.01 cm | course: box 15 cm |
 
 **20 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 16.4 cm | 0 | 3.07 cm | +1.56 cm |
-| box10 | 16.2 cm | 0 | 5.36 cm | +3.05 cm |
-| box15 | 16.3 cm | 0 | 7.77 cm | +4.58 cm |
-| box20 | 16.0 cm | 0 | 10.10 cm | +6.03 cm |
-| ramp25 | 15.9 cm | 0 | 6.62 cm | +4.65 cm |
-| narrow | 17.2 cm | 0 | 6.01 cm | +3.82 cm |
-| course | 16.6 cm | 0 | 7.56 cm | +4.61 cm |
-| landscape | 15.7 cm | 0 | 5.51 cm | +3.86 cm |
-| ramp10 | 15.9 cm | 0 | 2.92 cm | +1.65 cm |
-| ramp15 | 16.9 cm | 0 | 3.40 cm | +1.97 cm |
-| ramp35 | 15.2 cm | 0 | 7.21 cm | +5.14 cm |
-| ramp45 | 14.9 cm | 0 | 6.88 cm | +4.53 cm |
-| wedge | 15.8 cm | 0 | 4.84 cm | +3.01 cm |
-| slanted_box | 17.2 cm | 0 | 6.12 cm | +4.37 cm |
-| stairs | 15.2 cm | 0 | 3.78 cm | +2.28 cm |
-| gap | 16.0 cm | 0 | 7.04 cm | +3.58 cm |
-| low_bump | 17.5 cm | 0 | 1.19 cm | +0.26 cm |
-| tube | 17.2 cm | 0 | 5.99 cm | +3.82 cm |
-| slopes | 13.8 cm | 0 | 5.87 cm | +3.56 cm |
-| obstacles | 14.9 cm | 0 | 5.99 cm | +3.91 cm |
-| sudden | 15.5 cm | 0 | 9.86 cm | +5.67 cm |
-| random1 | 12.6 cm | 0 | 7.03 cm | +4.38 cm |
-| random2 | 15.0 cm | 0 | 8.43 cm | +5.64 cm |
-| random3 | 14.8 cm | 0 | 8.07 cm | +4.67 cm |
-| random4 | 16.1 cm | 0 | 7.90 cm | +4.99 cm |
-| random5 | 15.4 cm | 0 | 4.25 cm | +2.66 cm |
-| random6 | 11.6 cm | 0 | 6.38 cm | +4.40 cm |
-| random7 | 16.9 cm | 0 | 6.00 cm | +4.03 cm |
-| random8 | 16.4 cm | 0 | 5.98 cm | +3.89 cm |
+| box05 | 16.5 cm | 0 | 3.03 cm | +1.20 cm |
+| box10 | 16.4 cm | 0 | 5.32 cm | +2.56 cm |
+| box15 | 16.6 cm | 0 | 7.74 cm | +4.06 cm |
+| box20 | 16.7 cm | 0 | 10.13 cm | +5.50 cm |
+| ramp25 | 16.1 cm | 0 | 7.03 cm | +4.97 cm |
+| narrow | 15.3 cm | 0 | 5.84 cm | +3.27 cm |
+| course | 15.3 cm | 0 | 8.42 cm | +5.30 cm |
+| landscape | 16.2 cm | 0 | 5.72 cm | +4.05 cm |
+| ramp10 | 14.5 cm | 0 | 3.21 cm | +1.80 cm |
+| ramp15 | 16.1 cm | 0 | 3.80 cm | +2.40 cm |
+| ramp35 | 16.6 cm | 0 | 7.76 cm | +5.74 cm |
+| ramp45 | 15.4 cm | 0 | 7.39 cm | +4.86 cm |
+| wedge | 16.5 cm | 0 | 4.88 cm | +2.91 cm |
+| slanted_box | 15.8 cm | 0 | 5.94 cm | +3.97 cm |
+| stairs | 15.3 cm | 0 | 3.82 cm | +2.43 cm |
+| gap | 16.1 cm | 0 | 7.30 cm | +3.65 cm |
+| low_bump | 16.1 cm | 0 | 1.36 cm | -0.25 cm |
+| tube | 15.4 cm | 0 | 5.85 cm | +3.29 cm |
+| slopes | 14.2 cm | 0 | 5.43 cm | +3.67 cm |
+| obstacles | 16.3 cm | 0 | 6.20 cm | +3.88 cm |
+| sudden | 15.7 cm | 0 | 10.04 cm | +5.81 cm |
+| random1 | 15.4 cm | 0 | 7.52 cm | +4.96 cm |
+| random2 | 14.2 cm | 0 | 9.14 cm | +6.41 cm |
+| random3 | 15.6 cm | 0 | 7.53 cm | +4.62 cm |
+| random4 | 15.9 cm | 0 | 7.67 cm | +4.97 cm |
+| random5 | 15.7 cm | 0 | 4.25 cm | +2.72 cm |
+| random6 | 13.3 cm | 0 | 6.22 cm | +4.25 cm |
+| random7 | 15.2 cm | 0 | 6.16 cm | +4.08 cm |
+| random8 | 15.6 cm | 0 | 6.24 cm | +4.03 cm |
 
 **15 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 11.9 cm | 0 | 2.25 cm | +0.69 cm |
-| box10 | 11.9 cm | 0 | 3.74 cm | +1.52 cm |
-| box15 | 11.9 cm | 0 | 5.87 cm | +2.73 cm |
-| box20 | 11.1 cm | 0 | 8.19 cm | +4.02 cm |
-| ramp25 | 10.5 cm | 0 | 5.14 cm | +3.02 cm |
-| narrow | 10.3 cm | 0 | 4.29 cm | +1.97 cm |
-| course | 10.6 cm | 0 | 7.06 cm | +3.73 cm |
-| landscape | 12.0 cm | 0 | 5.23 cm | +3.42 cm |
-| ramp10 | 11.4 cm | 0 | 2.42 cm | +1.19 cm |
-| ramp15 | 10.2 cm | 0 | 2.88 cm | +1.40 cm |
-| ramp35 | 10.0 cm | 0 | 5.09 cm | +3.12 cm |
-| ramp45 | 10.5 cm | 0 | 5.23 cm | +2.85 cm |
-| wedge | 10.1 cm | 0 | 3.50 cm | +1.54 cm |
-| slanted_box | 11.7 cm | 0 | 4.78 cm | +2.73 cm |
-| stairs | 11.2 cm | 0 | 3.06 cm | +1.70 cm |
-| gap | 11.2 cm | 0 | 5.62 cm | +2.53 cm |
-| low_bump | 11.0 cm | 0 | 1.35 cm | -0.04 cm |
-| tube | 10.4 cm | 0 | 4.24 cm | +1.93 cm |
-| slopes | 10.0 cm | 0 | 4.57 cm | +2.77 cm |
-| obstacles | 9.8 cm | 0 | 5.29 cm | +2.86 cm |
-| sudden | 10.4 cm | 0 | 8.46 cm | +4.32 cm |
-| random1 | 11.2 cm | 0 | 6.40 cm | +3.67 cm |
-| random2 | 10.0 cm | 0 | 6.12 cm | +3.58 cm |
-| random3 | 10.4 cm | 0 | 5.61 cm | +2.75 cm |
-| random4 | 6.8 cm | 0 | 5.83 cm | +3.09 cm |
-| random5 | 11.4 cm | 0 | 3.72 cm | +1.83 cm |
-| random6 | 10.4 cm | 0 | 5.20 cm | +3.00 cm |
-| random7 | 10.3 cm | 0 | 4.92 cm | +2.76 cm |
-| random8 | 10.2 cm | 0 | 4.68 cm | +2.62 cm |
+| box05 | 10.3 cm | 0 | 2.43 cm | +0.93 cm |
+| box10 | 9.8 cm | 0 | 4.08 cm | +1.86 cm |
+| box15 | 10.6 cm | 0 | 6.51 cm | +3.36 cm |
+| box20 | 11.1 cm | 0 | 9.01 cm | +4.82 cm |
+| ramp25 | 12.1 cm | 0 | 5.16 cm | +3.09 cm |
+| narrow | 9.5 cm | 0 | 4.51 cm | +2.28 cm |
+| course | 10.4 cm | 0 | 6.96 cm | +3.58 cm |
+| landscape | 10.4 cm | 0 | 5.38 cm | +3.33 cm |
+| ramp10 | 12.0 cm | 0 | 2.62 cm | +1.14 cm |
+| ramp15 | 11.9 cm | 0 | 3.08 cm | +1.51 cm |
+| ramp35 | 10.8 cm | 0 | 4.77 cm | +2.88 cm |
+| ramp45 | 11.6 cm | 0 | 5.74 cm | +3.39 cm |
+| wedge | 9.7 cm | 0 | 3.81 cm | +1.99 cm |
+| slanted_box | 10.8 cm | 0 | 5.14 cm | +3.01 cm |
+| stairs | 9.6 cm | 0 | 3.36 cm | +1.51 cm |
+| gap | 10.1 cm | 0 | 5.74 cm | +2.51 cm |
+| low_bump | 10.8 cm | 0 | 1.46 cm | -0.08 cm |
+| tube | 9.8 cm | 0 | 4.54 cm | +2.30 cm |
+| slopes | 10.4 cm | 0 | 4.94 cm | +3.11 cm |
+| obstacles | 6.2 cm | 0 | 5.42 cm | +2.78 cm |
+| sudden | 10.6 cm | 0 | 9.11 cm | +4.94 cm |
+| random1 | 9.1 cm | 0 | 6.02 cm | +3.55 cm |
+| random2 | 10.0 cm | 0 | 6.52 cm | +3.79 cm |
+| random3 | 10.3 cm | 0 | 5.68 cm | +2.81 cm |
+| random4 | 9.8 cm | 0 | 6.38 cm | +3.51 cm |
+| random5 | 10.3 cm | 0 | 4.25 cm | +2.21 cm |
+| random6 | 10.9 cm | 0 | 5.51 cm | +3.24 cm |
+| random7 | 10.1 cm | 0 | 4.62 cm | +2.56 cm |
+| random8 | 9.7 cm | 0 | 5.26 cm | +2.87 cm |
 
 **10 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 6.2 cm | 0 | 2.45 cm | +0.83 cm |
-| box10 | 6.0 cm | 0 | 4.08 cm | +1.79 cm |
-| box15 | 6.1 cm | 0 | 5.81 cm | +2.67 cm |
-| box20 | 5.5 cm | 0 | 7.51 cm | +3.54 cm |
-| ramp25 | 6.3 cm | 0 | 4.42 cm | +2.41 cm |
-| narrow | 6.2 cm | 0 | 4.35 cm | +2.23 cm |
-| course | 4.8 cm | 0 | 8.20 cm | +4.13 cm |
-| landscape | 5.0 cm | 0 | 5.35 cm | +2.82 cm |
-| ramp10 | 6.1 cm | 0 | 2.62 cm | +1.07 cm |
-| ramp15 | 6.5 cm | 0 | 2.57 cm | +1.16 cm |
-| ramp35 | 4.1 cm | 0 | 4.14 cm | +2.21 cm |
-| ramp45 | 5.5 cm | 0 | 4.69 cm | +2.32 cm |
-| wedge | 5.4 cm | 0 | 3.59 cm | +1.78 cm |
-| slanted_box | 6.2 cm | 0 | 4.79 cm | +2.43 cm |
-| stairs | 4.6 cm | 0 | 2.96 cm | +1.26 cm |
-| gap | 6.2 cm | 0 | 5.08 cm | +2.11 cm |
-| low_bump | 6.2 cm | 0 | 1.34 cm | +0.12 cm |
-| tube | 7.5 cm | 0 | 4.27 cm | +2.16 cm |
-| slopes | 4.8 cm | 0 | 5.38 cm | +2.89 cm |
-| obstacles | 3.6 cm | 0 | 6.62 cm | +3.38 cm |
-| sudden | 6.2 cm | 0 | 7.04 cm | +3.24 cm |
-| random1 | 6.1 cm | 0 | 5.89 cm | +3.03 cm |
-| random2 | 4.6 cm | 0 | 7.42 cm | +3.89 cm |
-| random3 | 5.6 cm | 0 | 5.90 cm | +2.59 cm |
-| random4 | 4.6 cm | 0 | 5.76 cm | +2.98 cm |
-| random5 | 5.2 cm | 0 | 4.41 cm | +1.94 cm |
-| random6 | 5.3 cm | 0 | 5.71 cm | +2.86 cm |
-| random7 | 5.3 cm | 0 | 5.89 cm | +3.14 cm |
-| random8 | 5.0 cm | 0 | 6.15 cm | +3.19 cm |
+| box05 | 6.1 cm | 0 | 2.34 cm | +0.65 cm |
+| box10 | 6.8 cm | 0 | 3.66 cm | +1.26 cm |
+| box15 | 6.3 cm | 0 | 5.60 cm | +2.24 cm |
+| box20 | 6.3 cm | 0 | 7.51 cm | +3.24 cm |
+| ramp25 | 6.1 cm | 0 | 4.68 cm | +2.30 cm |
+| narrow | 6.3 cm | 0 | 4.35 cm | +1.72 cm |
+| course | 5.3 cm | 0 | 8.04 cm | +3.86 cm |
+| landscape | 5.4 cm | 0 | 5.44 cm | +2.90 cm |
+| ramp10 | 6.0 cm | 0 | 2.43 cm | +0.95 cm |
+| ramp15 | 6.2 cm | 0 | 3.66 cm | +1.73 cm |
+| ramp35 | 6.2 cm | 0 | 4.21 cm | +1.95 cm |
+| ramp45 | 6.0 cm | 0 | 4.84 cm | +2.20 cm |
+| wedge | 5.7 cm | 0 | 3.33 cm | +1.20 cm |
+| slanted_box | 6.9 cm | 0 | 4.37 cm | +2.10 cm |
+| stairs | 6.4 cm | 0 | 3.57 cm | +1.70 cm |
+| gap | 6.3 cm | 0 | 5.69 cm | +2.43 cm |
+| low_bump | 5.4 cm | 0 | 1.55 cm | -0.03 cm |
+| tube | 6.3 cm | 0 | 4.30 cm | +1.67 cm |
+| slopes | 5.2 cm | 0 | 5.67 cm | +2.90 cm |
+| obstacles | 4.1 cm | 0 | 6.45 cm | +3.15 cm |
+| sudden | 5.3 cm | 0 | 7.46 cm | +3.65 cm |
+| random1 | 5.3 cm | 0 | 6.67 cm | +3.51 cm |
+| random2 | 5.5 cm | 0 | 7.62 cm | +4.07 cm |
+| random3 | 5.8 cm | 0 | 5.86 cm | +2.70 cm |
+| random4 | 6.0 cm | 0 | 6.12 cm | +3.08 cm |
+| random5 | 5.0 cm | 0 | 4.45 cm | +1.92 cm |
+| random6 | 5.3 cm | 0 | 5.91 cm | +3.05 cm |
+| random7 | 4.1 cm | 0 | 5.52 cm | +2.76 cm |
+| random8 | 4.4 cm | 0 | 5.37 cm | +2.94 cm |
 
 **8 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 4.2 cm | 0 | 2.38 cm | +0.74 cm |
-| box10 | 4.3 cm | 0 | 4.01 cm | +1.73 cm |
-| box15 | 4.2 cm | 0 | 5.81 cm | +2.61 cm |
-| box20 | 3.9 cm | 0 | 7.56 cm | +3.50 cm |
-| ramp25 | 3.8 cm | 0 | 4.08 cm | +1.93 cm |
-| narrow | 5.3 cm | 0 | 4.28 cm | +2.15 cm |
-| course | 2.8 cm | 0 | 8.20 cm | +4.10 cm |
-| landscape | 3.5 cm | 0 | 5.48 cm | +2.86 cm |
-| ramp10 | 4.5 cm | 0 | 2.59 cm | +1.05 cm |
-| ramp15 | 4.9 cm | 0 | 2.55 cm | +1.11 cm |
-| ramp35 | 3.1 cm | 0 | 4.07 cm | +2.13 cm |
-| ramp45 | 3.5 cm | 0 | 4.70 cm | +2.29 cm |
-| wedge | 4.0 cm | 0 | 3.24 cm | +1.35 cm |
-| slanted_box | 3.2 cm | 0 | 4.74 cm | +2.33 cm |
-| stairs | 3.1 cm | 0 | 3.00 cm | +1.24 cm |
-| gap | 4.3 cm | 0 | 5.09 cm | +2.06 cm |
-| low_bump | 4.2 cm | 0 | 1.31 cm | +0.06 cm |
-| tube | 5.2 cm | 0 | 4.21 cm | +2.06 cm |
-| slopes | 3.0 cm | 0 | 5.16 cm | +2.77 cm |
-| obstacles | 1.7 cm | 0 | 6.60 cm | +3.35 cm |
-| sudden | 4.2 cm | 0 | 7.05 cm | +3.19 cm |
-| random1 | 4.2 cm | 0 | 6.10 cm | +3.10 cm |
-| random2 | 3.0 cm | 0 | 7.29 cm | +3.79 cm |
-| random3 | 3.5 cm | 0 | 5.97 cm | +2.58 cm |
-| random4 | 2.5 cm | 0 | 5.68 cm | +2.91 cm |
-| random5 | 3.5 cm | 0 | 4.63 cm | +2.04 cm |
-| random6 | 3.6 cm | 0 | 5.60 cm | +2.75 cm |
-| random7 | 3.6 cm | 0 | 5.86 cm | +3.10 cm |
-| random8 | 3.5 cm | 0 | 6.31 cm | +3.25 cm |
+| box05 | 4.0 cm | 0 | 2.36 cm | +0.63 cm |
+| box10 | 4.7 cm | 0 | 3.68 cm | +1.25 cm |
+| box15 | 4.6 cm | 0 | 5.61 cm | +2.25 cm |
+| box20 | 4.6 cm | 0 | 7.53 cm | +3.23 cm |
+| ramp25 | 4.3 cm | 0 | 4.63 cm | +2.24 cm |
+| narrow | 4.5 cm | 0 | 4.36 cm | +1.68 cm |
+| course | 3.3 cm | 0 | 8.03 cm | +3.85 cm |
+| landscape | 3.5 cm | 0 | 5.43 cm | +2.88 cm |
+| ramp10 | 4.0 cm | 0 | 2.45 cm | +0.91 cm |
+| ramp15 | 3.6 cm | 0 | 3.58 cm | +1.65 cm |
+| ramp35 | 4.4 cm | 0 | 4.20 cm | +1.88 cm |
+| ramp45 | 4.1 cm | 0 | 4.64 cm | +2.06 cm |
+| wedge | 3.9 cm | 0 | 3.28 cm | +1.14 cm |
+| slanted_box | 4.9 cm | 0 | 4.37 cm | +2.10 cm |
+| stairs | 4.2 cm | 0 | 3.59 cm | +1.69 cm |
+| gap | 4.6 cm | 0 | 5.73 cm | +2.44 cm |
+| low_bump | 3.5 cm | 0 | 1.50 cm | -0.08 cm |
+| tube | 4.4 cm | 0 | 4.30 cm | +1.65 cm |
+| slopes | 3.9 cm | 0 | 5.63 cm | +2.89 cm |
+| obstacles | 2.1 cm | 0 | 6.43 cm | +3.13 cm |
+| sudden | 3.2 cm | 0 | 7.41 cm | +3.61 cm |
+| random1 | 3.0 cm | 0 | 6.64 cm | +3.46 cm |
+| random2 | 4.0 cm | 0 | 7.55 cm | +3.99 cm |
+| random3 | 3.8 cm | 0 | 5.83 cm | +2.66 cm |
+| random4 | 4.0 cm | 0 | 6.10 cm | +3.05 cm |
+| random5 | 3.4 cm | 0 | 4.48 cm | +1.93 cm |
+| random6 | 3.4 cm | 0 | 5.92 cm | +3.00 cm |
+| random7 | 2.2 cm | 0 | 5.47 cm | +2.70 cm |
+| random8 | 3.4 cm | 0 | 5.44 cm | +2.96 cm |
 
 **6 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 2.4 cm | 0 | 2.36 cm | +0.81 cm |
-| box10 | 2.7 cm | 0 | 3.90 cm | +1.59 cm |
-| box15 | 2.5 cm | 0 | 5.56 cm | +2.40 cm |
-| box20 | 2.4 cm | 0 | 7.62 cm | +3.50 cm |
-| ramp25 | 2.3 cm | 0 | 4.41 cm | +2.30 cm |
-| narrow | 2.8 cm | 0 | 4.17 cm | +1.96 cm |
-| course | 2.4 cm | 0 | 8.08 cm | +4.02 cm |
-| landscape | 1.4 cm | 0 | 5.39 cm | +2.77 cm |
-| ramp10 | 2.1 cm | 0 | 2.56 cm | +1.01 cm |
-| ramp15 | 2.9 cm | 0 | 2.83 cm | +1.33 cm |
-| ramp35 | 2.5 cm | 0 | 4.09 cm | +2.09 cm |
-| ramp45 | 1.9 cm | 0 | 4.53 cm | +2.18 cm |
-| wedge | 2.8 cm | 0 | 3.43 cm | +1.59 cm |
-| slanted_box | 2.1 cm | 0 | 4.79 cm | +2.63 cm |
-| stairs | 2.3 cm | 0 | 3.12 cm | +1.42 cm |
-| gap | 2.8 cm | 0 | 4.84 cm | +1.85 cm |
-| low_bump | 2.7 cm | 0 | 1.42 cm | +0.06 cm |
-| tube | 2.9 cm | 0 | 4.03 cm | +1.86 cm |
-| slopes | 2.1 cm | 0 | 5.03 cm | +2.69 cm |
-| obstacles | 1.3 cm | 0 | 6.64 cm | +3.24 cm |
-| sudden | 2.1 cm | 0 | 7.14 cm | +3.34 cm |
-| random1 | 1.7 cm | 0 | 5.93 cm | +2.98 cm |
-| random2 | 1.0 cm | 0 | 7.22 cm | +3.68 cm |
-| random3 | 1.3 cm | 0 | 5.76 cm | +2.47 cm |
-| random4 | 0.7 cm | 0 | 5.65 cm | +2.85 cm |
-| random5 | 1.6 cm | 0 | 4.34 cm | +1.87 cm |
-| random6 | 2.0 cm | 0 | 5.66 cm | +2.84 cm |
-| random7 | 2.3 cm | 0 | 5.75 cm | +3.01 cm |
-| random8 | 1.9 cm | 0 | 5.40 cm | +2.63 cm |
+| box05 | 2.2 cm | 0 | 2.36 cm | +0.61 cm |
+| box10 | 2.8 cm | 0 | 3.72 cm | +1.24 cm |
+| box15 | 2.6 cm | 0 | 5.46 cm | +2.08 cm |
+| box20 | 2.6 cm | 0 | 7.49 cm | +3.23 cm |
+| ramp25 | 2.2 cm | 0 | 4.60 cm | +2.23 cm |
+| narrow | 2.4 cm | 0 | 4.28 cm | +1.63 cm |
+| course | 0.8 cm | 0 | 7.97 cm | +3.75 cm |
+| landscape | 2.1 cm | 0 | 5.65 cm | +2.92 cm |
+| ramp10 | 1.9 cm | 0 | 2.35 cm | +0.86 cm |
+| ramp15 | 2.4 cm | 0 | 3.69 cm | +1.72 cm |
+| ramp35 | 2.2 cm | 0 | 4.01 cm | +1.70 cm |
+| ramp45 | 2.3 cm | 0 | 4.52 cm | +1.88 cm |
+| wedge | 2.1 cm | 0 | 3.22 cm | +1.09 cm |
+| slanted_box | 2.8 cm | 0 | 4.37 cm | +2.07 cm |
+| stairs | 2.3 cm | 0 | 3.64 cm | +1.73 cm |
+| gap | 2.7 cm | 0 | 5.55 cm | +2.27 cm |
+| low_bump | 2.5 cm | 0 | 1.44 cm | -0.06 cm |
+| tube | 2.2 cm | 0 | 4.26 cm | +1.60 cm |
+| slopes | 1.2 cm | 0 | 5.07 cm | +2.63 cm |
+| obstacles | 1.6 cm | 0 | 5.80 cm | +2.77 cm |
+| sudden | 1.3 cm | 0 | 7.47 cm | +3.59 cm |
+| random1 | 1.9 cm | 0 | 6.55 cm | +3.36 cm |
+| random2 | 2.0 cm | 0 | 7.57 cm | +3.94 cm |
+| random3 | 1.5 cm | 0 | 5.89 cm | +2.55 cm |
+| random4 | 2.2 cm | 0 | 6.13 cm | +3.02 cm |
+| random5 | 1.8 cm | 0 | 4.36 cm | +1.79 cm |
+| random6 | 1.7 cm | 0 | 5.89 cm | +2.93 cm |
+| random7 | 1.2 cm | 0 | 5.31 cm | +2.61 cm |
+| random8 | 0.4 cm | 0 | 5.07 cm | +2.59 cm |
 
 **5 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 1.7 cm | 0 | 2.32 cm | +0.76 cm |
-| box10 | 1.5 cm | 0 | 3.80 cm | +1.46 cm |
-| box15 | 1.8 cm | 0 | 5.62 cm | +2.39 cm |
-| box20 | 1.8 cm | 0 | 7.44 cm | +3.31 cm |
-| ramp25 | 1.8 cm | 0 | 4.36 cm | +2.19 cm |
-| narrow | 1.8 cm | 0 | 4.26 cm | +1.91 cm |
-| course | 0.4 cm | 0 | 7.85 cm | +3.85 cm |
-| landscape | 0.9 cm | 0 | 5.28 cm | +2.61 cm |
-| ramp10 | 1.4 cm | 0 | 2.55 cm | +1.01 cm |
-| ramp15 | 1.8 cm | 0 | 2.88 cm | +1.27 cm |
-| ramp35 | 1.8 cm | 0 | 4.02 cm | +1.96 cm |
-| ramp45 | 1.8 cm | 0 | 4.46 cm | +2.06 cm |
-| wedge | 1.8 cm | 0 | 3.39 cm | +1.50 cm |
-| slanted_box | 1.8 cm | 0 | 4.84 cm | +2.60 cm |
-| stairs | 1.2 cm | 0 | 3.11 cm | +1.36 cm |
-| gap | 1.7 cm | 0 | 5.12 cm | +2.02 cm |
-| low_bump | 1.1 cm | 0 | 1.50 cm | -0.00 cm |
-| tube | 1.8 cm | 0 | 4.10 cm | +1.80 cm |
-| slopes | 0.5 cm | 0 | 5.24 cm | +2.73 cm |
-| obstacles | 0.4 cm | 0 | 6.50 cm | +3.11 cm |
-| sudden | 0.5 cm | 0 | 7.00 cm | +3.17 cm |
-| random1 | 0.7 cm | 0 | 5.92 cm | +2.84 cm |
-| random2 | 0.9 cm | 0 | 7.07 cm | +3.49 cm |
-| random3 | 1.0 cm | 0 | 5.71 cm | +2.43 cm |
-| random4 | 0.2 cm | 0 | 5.68 cm | +2.82 cm |
-| random5 | 1.1 cm | 0 | 4.40 cm | +1.81 cm |
-| random6 | 1.3 cm | 0 | 5.62 cm | +2.81 cm |
-| random7 | 1.5 cm | 0 | 5.84 cm | +2.99 cm |
-| random8 | 0.9 cm | 0 | 5.08 cm | +2.51 cm |
+| box05 | 1.7 cm | 0 | 2.32 cm | +0.46 cm |
+| box10 | 1.7 cm | 0 | 3.60 cm | +1.00 cm |
+| box15 | 1.7 cm | 0 | 5.55 cm | +2.06 cm |
+| box20 | 1.4 cm | 0 | 7.71 cm | +3.31 cm |
+| ramp25 | 1.3 cm | 0 | 4.66 cm | +2.22 cm |
+| narrow | 1.4 cm | 0 | 4.11 cm | +1.33 cm |
+| course | 0.8 cm | 0 | 7.66 cm | +3.54 cm |
+| landscape | 0.3 cm | 0 | 6.12 cm | +3.01 cm |
+| ramp10 | 1.5 cm | 0 | 2.28 cm | +0.78 cm |
+| ramp15 | 1.3 cm | 0 | 3.70 cm | +1.67 cm |
+| ramp35 | 1.4 cm | 0 | 4.13 cm | +1.77 cm |
+| ramp45 | 1.5 cm | 0 | 4.55 cm | +1.86 cm |
+| wedge | 1.5 cm | 0 | 3.19 cm | +0.96 cm |
+| slanted_box | 1.7 cm | 0 | 4.49 cm | +1.96 cm |
+| stairs | 1.1 cm | 0 | 3.46 cm | +1.59 cm |
+| gap | 1.7 cm | 0 | 5.55 cm | +2.16 cm |
+| low_bump | 1.5 cm | 0 | 1.34 cm | -0.12 cm |
+| tube | 1.4 cm | 0 | 3.97 cm | +1.22 cm |
+| slopes | 1.1 cm | 0 | 5.02 cm | +2.64 cm |
+| obstacles | -1.1 cm | 1 | 5.87 cm | +2.72 cm |
+| sudden | 0.9 cm | 0 | 8.02 cm | +3.83 cm |
+| random1 | 0.8 cm | 0 | 6.47 cm | +3.21 cm |
+| random2 | 0.9 cm | 0 | 7.22 cm | +3.69 cm |
+| random3 | 0.3 cm | 0 | 6.01 cm | +2.70 cm |
+| random4 | 0.3 cm | 0 | 5.88 cm | +2.67 cm |
+| random5 | 0.7 cm | 0 | 4.45 cm | +1.80 cm |
+| random6 | 0.4 cm | 0 | 5.37 cm | +2.55 cm |
+| random7 | -0.0 cm | 1 | 5.41 cm | +2.63 cm |
+| random8 | -0.0 cm | 1 | 4.92 cm | +2.38 cm |
 
 **4 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | 0.5 cm | 0 | 2.22 cm | +0.71 cm |
-| box10 | 0.6 cm | 0 | 3.54 cm | +1.29 cm |
-| box15 | 0.8 cm | 0 | 5.27 cm | +2.17 cm |
-| box20 | 0.8 cm | 0 | 7.08 cm | +3.02 cm |
-| ramp25 | 0.8 cm | 0 | 4.14 cm | +2.09 cm |
-| narrow | 0.8 cm | 0 | 3.99 cm | +1.69 cm |
-| course | -0.4 cm | 1 | 7.59 cm | +3.64 cm |
-| landscape | -0.5 cm | 2 | 5.06 cm | +2.42 cm |
-| ramp10 | 0.5 cm | 0 | 2.62 cm | +1.05 cm |
-| ramp15 | 0.8 cm | 0 | 2.95 cm | +1.35 cm |
-| ramp35 | 0.5 cm | 0 | 3.93 cm | +1.87 cm |
-| ramp45 | 0.8 cm | 0 | 4.35 cm | +1.92 cm |
-| wedge | 0.5 cm | 0 | 3.16 cm | +1.26 cm |
-| slanted_box | 0.8 cm | 0 | 4.48 cm | +2.29 cm |
-| stairs | 0.8 cm | 0 | 3.08 cm | +1.40 cm |
-| gap | 0.8 cm | 0 | 4.94 cm | +1.90 cm |
-| low_bump | -0.0 cm | 1 | 1.45 cm | -0.05 cm |
-| tube | 0.8 cm | 0 | 3.93 cm | +1.69 cm |
-| slopes | -0.5 cm | 1 | 4.92 cm | +2.47 cm |
-| obstacles | -0.0 cm | 1 | 5.94 cm | +2.78 cm |
-| sudden | -0.7 cm | 2 | 7.28 cm | +3.22 cm |
-| random1 | -0.0 cm | 1 | 6.20 cm | +2.83 cm |
-| random2 | -0.7 cm | 2 | 7.27 cm | +3.66 cm |
-| random3 | -0.3 cm | 1 | 5.66 cm | +2.36 cm |
-| random4 | 0.0 cm | 0 | 5.64 cm | +2.73 cm |
-| random5 | -0.1 cm | 1 | 4.28 cm | +1.64 cm |
-| random6 | -0.3 cm | 1 | 5.51 cm | +2.72 cm |
-| random7 | 0.2 cm | 0 | 5.25 cm | +2.60 cm |
-| random8 | -0.2 cm | 1 | 5.02 cm | +2.51 cm |
+| box05 | 0.7 cm | 0 | 2.43 cm | +0.52 cm |
+| box10 | 0.8 cm | 0 | 3.60 cm | +1.07 cm |
+| box15 | 0.6 cm | 0 | 5.65 cm | +2.25 cm |
+| box20 | 0.7 cm | 0 | 7.28 cm | +3.08 cm |
+| ramp25 | 0.6 cm | 0 | 4.81 cm | +2.33 cm |
+| narrow | 0.9 cm | 0 | 4.05 cm | +1.42 cm |
+| course | 0.0 cm | 0 | 7.63 cm | +3.47 cm |
+| landscape | -0.8 cm | 4 | 6.14 cm | +2.92 cm |
+| ramp10 | -0.0 cm | 1 | 2.27 cm | +0.76 cm |
+| ramp15 | -0.0 cm | 1 | 3.75 cm | +1.73 cm |
+| ramp35 | 0.3 cm | 0 | 4.13 cm | +1.85 cm |
+| ramp45 | 0.3 cm | 0 | 4.53 cm | +1.80 cm |
+| wedge | 0.5 cm | 0 | 3.28 cm | +1.14 cm |
+| slanted_box | 0.9 cm | 0 | 4.40 cm | +1.99 cm |
+| stairs | -0.0 cm | 1 | 3.48 cm | +1.60 cm |
+| gap | 0.3 cm | 0 | 6.05 cm | +2.57 cm |
+| low_bump | 0.6 cm | 0 | 1.53 cm | -0.10 cm |
+| tube | 0.7 cm | 0 | 3.94 cm | +1.36 cm |
+| slopes | -0.2 cm | 2 | 4.85 cm | +2.36 cm |
+| obstacles | -0.9 cm | 2 | 5.63 cm | +2.48 cm |
+| sudden | -0.6 cm | 2 | 8.19 cm | +3.76 cm |
+| random1 | -0.3 cm | 1 | 6.42 cm | +3.21 cm |
+| random2 | -0.4 cm | 1 | 6.80 cm | +3.65 cm |
+| random3 | -1.7 cm | 3 | 6.06 cm | +2.69 cm |
+| random4 | -0.9 cm | 4 | 6.16 cm | +2.76 cm |
+| random5 | 0.1 cm | 0 | 4.70 cm | +1.90 cm |
+| random6 | 0.1 cm | 0 | 5.30 cm | +2.54 cm |
+| random7 | -0.1 cm | 1 | 5.43 cm | +2.68 cm |
+| random8 | -0.3 cm | 1 | 4.94 cm | +2.61 cm |
 
 **3 cm, harsh: per terrain (worst seed)**
 
 | terrain | worst min | touches | RMSE | mean error |
 |---|---|---|---|---|
-| box05 | -0.0 cm | 1 | 2.10 cm | +0.73 cm |
-| box10 | -0.0 cm | 2 | 3.58 cm | +1.44 cm |
-| box15 | -0.0 cm | 1 | 5.18 cm | +2.11 cm |
-| box20 | -0.0 cm | 1 | 6.98 cm | +3.07 cm |
-| ramp25 | -0.0 cm | 1 | 4.45 cm | +2.22 cm |
-| narrow | -0.0 cm | 1 | 4.07 cm | +1.89 cm |
-| course | -1.9 cm | 4 | 7.13 cm | +3.36 cm |
-| landscape | -1.3 cm | 4 | 5.11 cm | +2.58 cm |
-| ramp10 | -1.2 cm | 3 | 2.78 cm | +1.23 cm |
-| ramp15 | -0.0 cm | 2 | 3.02 cm | +1.40 cm |
-| ramp35 | -0.0 cm | 2 | 3.79 cm | +1.81 cm |
-| ramp45 | -0.0 cm | 2 | 4.47 cm | +2.03 cm |
-| wedge | -0.0 cm | 1 | 3.18 cm | +1.34 cm |
-| slanted_box | -0.0 cm | 1 | 4.49 cm | +2.39 cm |
-| stairs | -0.0 cm | 2 | 3.09 cm | +1.53 cm |
-| gap | -0.0 cm | 1 | 4.75 cm | +1.88 cm |
-| low_bump | -1.1 cm | 2 | 1.49 cm | +0.08 cm |
-| tube | -0.0 cm | 1 | 3.76 cm | +1.66 cm |
-| slopes | -1.5 cm | 4 | 4.91 cm | +2.39 cm |
-| obstacles | -1.4 cm | 4 | 5.75 cm | +2.73 cm |
-| sudden | -1.2 cm | 4 | 8.27 cm | +3.62 cm |
-| random1 | -2.1 cm | 4 | 5.50 cm | +2.59 cm |
-| random2 | -1.3 cm | 4 | 6.82 cm | +3.59 cm |
-| random3 | -2.1 cm | 4 | 5.63 cm | +2.47 cm |
-| random4 | -1.8 cm | 4 | 5.66 cm | +2.76 cm |
-| random5 | -1.7 cm | 4 | 4.51 cm | +1.66 cm |
-| random6 | -1.8 cm | 4 | 4.95 cm | +2.40 cm |
-| random7 | -1.8 cm | 4 | 5.39 cm | +2.61 cm |
-| random8 | -2.5 cm | 3 | 5.08 cm | +2.57 cm |
+| box05 | -0.0 cm | 1 | 2.52 cm | +0.78 cm |
+| box10 | -0.1 cm | 3 | 3.88 cm | +1.27 cm |
+| box15 | -0.0 cm | 2 | 5.47 cm | +2.01 cm |
+| box20 | -0.0 cm | 2 | 7.10 cm | +2.80 cm |
+| ramp25 | -0.7 cm | 2 | 4.49 cm | +2.19 cm |
+| narrow | 0.0 cm | 0 | 3.98 cm | +1.43 cm |
+| course | -2.2 cm | 4 | 7.35 cm | +3.33 cm |
+| landscape | -1.3 cm | 4 | 5.61 cm | +2.68 cm |
+| ramp10 | -0.9 cm | 2 | 2.35 cm | +0.87 cm |
+| ramp15 | -0.1 cm | 2 | 3.39 cm | +1.59 cm |
+| ramp35 | -0.0 cm | 2 | 3.95 cm | +1.76 cm |
+| ramp45 | -0.0 cm | 3 | 4.45 cm | +1.82 cm |
+| wedge | -0.0 cm | 1 | 3.08 cm | +1.17 cm |
+| slanted_box | -0.0 cm | 1 | 4.37 cm | +1.98 cm |
+| stairs | -0.3 cm | 3 | 4.19 cm | +2.15 cm |
+| gap | -0.0 cm | 2 | 6.38 cm | +2.65 cm |
+| low_bump | -0.2 cm | 3 | 1.67 cm | +0.04 cm |
+| tube | -0.0 cm | 1 | 3.97 cm | +1.41 cm |
+| slopes | -1.1 cm | 4 | 5.21 cm | +2.62 cm |
+| obstacles | -1.9 cm | 4 | 5.84 cm | +2.65 cm |
+| sudden | -1.8 cm | 4 | 9.47 cm | +4.74 cm |
+| random1 | -1.5 cm | 4 | 6.39 cm | +3.18 cm |
+| random2 | -1.9 cm | 4 | 5.22 cm | +2.68 cm |
+| random3 | -1.9 cm | 4 | 6.00 cm | +2.80 cm |
+| random4 | -1.6 cm | 4 | 6.42 cm | +3.02 cm |
+| random5 | -1.6 cm | 4 | 4.44 cm | +1.58 cm |
+| random6 | -1.3 cm | 4 | 5.64 cm | +3.07 cm |
+| random7 | -2.1 cm | 4 | 5.55 cm | +2.79 cm |
+| random8 | -1.4 cm | 4 | 5.14 cm | +2.63 cm |
