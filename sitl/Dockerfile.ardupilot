@@ -1,0 +1,23 @@
+# ArduCopter SITL (built-in physics, no Gazebo) for sitl/ardupilot.sh.
+#   docker build -f sitl/Dockerfile.ardupilot -t pushpak-ardupilot-sitl:4.7.3 sitl/
+# Pinned to the latest stable Copter release at the time of the switch (2026-11-28).
+# The real Pixhawk 2.4.8 must run the same version, so the parameter names match ardupilot/params_pushpak.parm.
+ARG AP_TAG=Copter-4.7.3
+
+FROM ubuntu:22.04 AS build
+ARG AP_TAG
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git ca-certificates g++ make python3 python3-pip python-is-python3 \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir empy==3.3.4 pexpect future lxml dronecan pyserial setuptools
+RUN git clone --depth 1 --branch ${AP_TAG} --recurse-submodules --shallow-submodules \
+        https://github.com/ArduPilot/ardupilot.git /ardupilot
+WORKDIR /ardupilot
+RUN ./waf configure --board sitl && ./waf copter
+
+FROM ubuntu:22.04
+COPY --from=build /ardupilot/build/sitl/bin/arducopter /usr/local/bin/arducopter
+COPY --from=build /ardupilot/Tools/autotest/default_params/copter.parm /ap/copter.parm
+WORKDIR /ap
+ENTRYPOINT ["arducopter"]
