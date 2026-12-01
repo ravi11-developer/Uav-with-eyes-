@@ -1,5 +1,8 @@
 """B6: VisionSource - the stereo pipeline behind the shared ClearanceSource interface.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
 Written by Claude A (Claude B had no repo access overnight; see Night log #20).
 
     frames (Arducam or renderer) -> perception.depth (SGBM, levelled points)

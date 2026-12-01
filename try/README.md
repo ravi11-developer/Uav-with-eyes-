@@ -1,5 +1,9 @@
 # try: take off, move 1 m right, land (Raspberry Pi 4 Model B)
 
+> **Out of date (2026-12-01): there is no MTF-01**, and this script needs it for position. Without optical flow,
+> the drone's position comes from the ArUco markers (`flight/marker_position.py`, `Debug/Indoor_Autonomy_ArUco.md` §0).
+> Use this only if the lab lends an optical-flow sensor. The Pi 4 pins below for the MTF-01 (UART3) are now the TF-Luna's.
+
 [takeoff_right_land.py](takeoff_right_land.py) runs on the Pi 4 and flies the drone by itself in ArduCopter **GUIDED** mode:
 
 1. take off to 1.0 m and hover 3 s
@@ -26,7 +30,7 @@ Do these first. They come from [Debug/Session_Report_2026-12-01.md](../Debug/Ses
 
 ---
 
-## 1. Wiring (same pins as the Pi 5 in [docs/wiring.md](../docs/wiring.md))
+## 1. Wiring (Pi 4; current wiring: [docs/wiring.md](../docs/wiring.md))
 
 Pi 4 header pin numbers. Logic is 3.3 V on both links. **Battery unplugged while you wire.**
 

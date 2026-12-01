@@ -1,8 +1,9 @@
 """Drone entry point (runs on the Raspberry Pi 4, started by pi/pushpak.service).
 
-    python -m flight.main --url /dev/serial0,921600
-The clearance source (aruco on the drone) and the horizontal position source (aruco markers or mocap; no GPS, no
-optical flow indoors) come from config/modes.yaml; --position overrides the position source.
+    python -m flight.main --url /dev/serial0,921600 --clearance aruco --camera real --position aruco
+The clearance source (aruco on the drone), the camera (real on the drone) and the horizontal position source (aruco
+markers or mocap; no GPS, no optical flow indoors) come from config/modes.yaml, whose defaults are for SITL;
+--clearance, --camera and --position override them (pi/pushpak.service passes all three).
 Nothing moves until the pilot arms and flips the FS-i6X mode switch to GUIDED.
 Each run writes ~/pushpak_logs/<date>_<mode>.csv for tools/analyze_logs.py.
 """
@@ -27,12 +28,20 @@ def main(argv=None):
     ap.add_argument("--mode", default=None)
     ap.add_argument("--course-end-x", type=float, default=6.2)
     ap.add_argument("--log-dir", default=str(Path.home() / "pushpak_logs"))
+    ap.add_argument("--clearance", default=None, choices=["fake", "vision", "aruco"],
+                    help="clearance source (default: config/modes.yaml clearance_source)")
+    ap.add_argument("--camera", default=None, choices=["simulated", "real"],
+                    help="camera source (default: config/modes.yaml camera_source)")
     ap.add_argument("--position", default=None, help="aruco | mocap (default: config/modes.yaml position_source)")
     ap.add_argument("--tfluna", default=None,
                     help="TF-Luna on a Pi UART, e.g. /dev/ttyAMA3,115200: LOGGED ONLY (never control)")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
+    if a.clearance:
+        cfg["clearance_source"] = a.clearance
+    if a.camera:
+        cfg["camera_source"] = a.camera
     bridge = MavlinkBridge(a.url, rate_hz=cfg["rate_hz"])
     source = make_source(cfg)
     log_dir = Path(a.log_dir)

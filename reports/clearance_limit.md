@@ -1,5 +1,8 @@
 # Clearance limit sweep
 
+> **Run with the stereo pipeline (2026-11-28)**, before the switch to one camera + ArUco markers (2026-12-01).
+> The "vision" cases here are stereo; the limit has not been re-run with ArUco.
+
 ## Result (28 Nov 2026, after the switch to ArduCopter)
 
 **Practical limit with ArduCopter: 8 cm** (setpoint, gear bottom to terrain). **6 cm only with an ideal sensor; 5 cm

@@ -1,5 +1,8 @@
 """B1: synthetic stereo pairs with the exact Arducam B0266 geometry.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
 Written by Claude A because Claude B had no repo access overnight (see Night log #20).
 
 Geometry (config/drone.yaml): 2x OV9281, 1280x800, HFOV 75 deg, baseline 60 mm, ideal rectified pair

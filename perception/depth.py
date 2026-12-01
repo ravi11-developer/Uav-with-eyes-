@@ -1,5 +1,8 @@
 """B3: rectify -> grayscale -> resize to the working width -> SGBM -> 3D points.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
 Written by Claude A (Claude B had no repo access overnight; see Night log #20).
 
 At the 320 px working width (f ~ 208.5 px, B = 60 mm) with numDisparities 64 the minimum

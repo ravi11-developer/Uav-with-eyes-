@@ -15,7 +15,7 @@ The Pixhawk 2.4.8 clones often have only 1 MB of usable flash. PX4 v1.14 needs t
 3. Sensor calibration: accelerometer, compass (yaw source; do it away from steel), level horizon.
 4. Radio calibration for the FS-i6X, then set the switches (below).
 5. Load this params file, reboot, load it again, reboot, then run `--check-only`.
-6. ESC calibration (30 A ESCs), then a motor order/direction check **with props off** (QGC *Motors* page / Mission Planner *Motor Test*).
+6. ESC calibration (30 A ESCs), then a motor order/direction check (**props are on: treat it as a live flight**, drone held down or tethered, everyone clear) (QGC *Motors* page / Mission Planner *Motor Test*).
 
 ## Design decisions
 | Topic | Setting | Why |

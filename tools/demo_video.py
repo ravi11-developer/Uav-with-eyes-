@@ -1,5 +1,8 @@
 """Demo recording: ArduCopter SITL (or the Python model) flown by the vision pipeline, rendered to an MP4.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
     sitl/fresh_ardupilot.sh && python -m tools.demo_video --ap --mode 10cm --out reports/demo/demo_10cm.mp4
     python -m tools.demo_video --mode 20cm --terrain box10          # no SITL, Python vehicle model
 

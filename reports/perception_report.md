@@ -1,5 +1,8 @@
 # Perception report (B7)
 
+> **Stereo method, kept as history (2026-12-01).** The drone now uses one OV9281 + ArUco markers; current results:
+> `reports/nomocap/summary.md`, `reports/method_comparison.md`, `reports/technical_report_draft.md` §8.
+
 Written by Claude A (Claude B had no repo access overnight). Reproduce: `python -m tools.eval_perception` (~6 min),
 `python -m sitl.run_sil --mode 10cm [--ap]` for closed-loop runs (`--ap`: ArduCopter SITL). Raw numbers: `reports/perception/results.json`.
 

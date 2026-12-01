@@ -1,5 +1,8 @@
 # ArduCopter SITL acceptance (2026-11-28 14:31)
 
+> **Stereo method, kept as history (2026-12-01).** The drone now uses one OV9281 + ArUco markers; current results:
+> `reports/nomocap/summary.md`, `reports/method_comparison.md`, `reports/technical_report_draft.md` §8.
+
 ArduCopter 4.7.3 SITL (X quad), Pushpak params, reboot before every flight. min = lowest TRUE clearance in FOLLOW; opt = vision's max optimistic error.
 
 | course | mode | source | result | min | vision max optimistic |

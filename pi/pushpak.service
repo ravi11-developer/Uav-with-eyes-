@@ -1,5 +1,6 @@
-# Pushpak Vimaan companion: vision clearance -> ArduCopter (DISTANCE_SENSOR) + GUIDED mission,
-# MTF-01 flow forwarded to ArduPilot (its ToF only logged).
+# Pushpak Vimaan companion (Raspberry Pi 4): ArUco clearance from one OV9281 -> ArduCopter (DISTANCE_SENSOR),
+# drone position from the same markers (VISION_POSITION_ESTIMATE), GUIDED mission.
+# Optional TF-Luna (logged only, never control): add  --tfluna /dev/ttyAMA3,115200  to ExecStart.
 # Installed by pi/setup_pi.sh (placeholders @USER@ / @REPO@ are filled in there).
 # Safe on boot: nothing moves until the pilot arms and selects GUIDED on the RC.
 [Unit]
@@ -10,7 +11,7 @@ Wants=network.target
 [Service]
 User=@USER@
 WorkingDirectory=@REPO@
-ExecStart=@REPO@/.venv/bin/python -m flight.main --url /dev/ttyAMA0,921600 --mtf01 /dev/ttyAMA2,115200
+ExecStart=@REPO@/.venv/bin/python -m flight.main --url /dev/serial0,921600 --clearance aruco --camera real --position aruco
 Restart=on-failure
 RestartSec=2
 Nice=-5

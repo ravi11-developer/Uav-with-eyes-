@@ -2,6 +2,10 @@
 
 Print these. Tick every line, every flight. **Two people** for every powered test: pilot (RC, kill switch) and operator (laptop/Pi, logs, tether).
 
+**The propellers stay on the motors.** Bench work (setup, calibration, Pi tests, hand carry) is done with the **flight battery unplugged**
+(Pixhawk on USB, Pi on a USB-C supply or power bank). Anything that can spin a motor (arming, motor test, ESC calibration) is a
+**live flight**: drone held down or tethered, everyone clear, kill switch in hand.
+
 ## A. LiPo handling (2× 3S 3300 mAh 25C)
 - [ ] Charge only in the **LiPo-safe bag**, on a non-flammable surface, attended, balance mode, **1 C (3.3 A)**.
 - [ ] Storage voltage 3.80–3.85 V/cell if not flying within 2 days.
@@ -17,15 +21,16 @@ Print these. Tick every line, every flight. **Two people** for every powered tes
 - [ ] Nothing can touch a prop: CSI ribbons, tether, zip-tie tails.
 - [ ] Battery strapped, cannot slide.
 
-**Vision**
-- [ ] Lenses clean, focus still locked at ~30 cm (paint/tape mark not moved).
-- [ ] Camera mount at 60°, both boards firmly held.
-- [ ] IR projector on (if used for this test).
+**Camera and markers**
+- [ ] Lens clean, focus still locked at ~30 cm (paint/tape mark not moved).
+- [ ] Camera mount at 45°, portrait, board firmly held.
+- [ ] Every marker flat and glued down (no lifted corner), none missing; lighting even.
+- [ ] `config/markers_course.yaml` matches the course as laid out today (tape-measured X/Y).
 
 **Electronics**
 - [ ] UBEC output 5.0–5.2 V (first time and after any crash).
 - [ ] Pi boots; `systemctl status pushpak` active; clearance shown in the log/console.
-- [ ] QGC: no PreArm messages, EKF OK, **DISTANCE_SENSOR** from the Pi arriving at ≥ 10 Hz (MAVLink Inspector), `OPTICAL_FLOW` quality > 0.
+- [ ] QGC: no PreArm messages, EKF OK, **DISTANCE_SENSOR** and **VISION_POSITION_ESTIMATE** from the Pi arriving at ≥ 10 Hz (MAVLink Inspector), local position shown.
 - [ ] Mode switch (SwC) in **Stabilize** or **Loiter**, **not Guided**, before arming.
 - [ ] Kill switch (SwA) tested: arm on the ground, flip kill, motors stop.
 - [ ] `config/modes.yaml` mode matches the test plan step (20cm / 15cm / 10cm).
@@ -34,7 +39,7 @@ Print these. Tick every line, every flight. **Two people** for every powered tes
 - [ ] **Tether** attached to the frame centre, other end held/anchored, length < 1.5 m.
 - [ ] People ≥ 2 m away, eye protection for anyone close.
 - [ ] Phone on tripod recording the side view against the tape measure (ground truth).
-- [ ] Drone on the start line, **nose pointing along the course** (the mission flies along the heading it has when armed), projector on.
+- [ ] Drone on the start mark, **nose pointing along the course** (the mission flies along the heading it has when armed), first markers in the camera view.
 - [ ] Fire extinguisher / sand bucket + LiPo bag within reach.
 
 ## C. Arming and the mission
@@ -50,7 +55,7 @@ Print these. Tick every line, every flight. **Two people** for every powered tes
 - [ ] Motor temperature: touch test, ≤ warm. Hot = check props/ESC calibration.
 - [ ] Copy logs: `scp pi@<ip>:~/pushpak_logs/*.csv logs/`, the `.bin` DataFlash log from the SD card or QGC (*Analyze Tools → Log Download*).
 - [ ] Run `python -m tools.analyze_logs logs/<file>.csv --bin <file>.bin` and note RMSE / min clearance in the test sheet.
-- [ ] Note anything odd (vibration, drift, vision dropouts) in the test sheet.
+- [ ] Note anything odd (vibration, drift, lost markers) in the test sheet.
 
 ## E. Tether
 - Use braided fishing line or paracord, **≤ 1.5 m**, tied to the frame centre (not an arm), anchored to a heavy object.

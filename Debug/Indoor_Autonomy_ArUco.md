@@ -12,6 +12,13 @@ measure clearance. The drone already flies well by RC in AltHold.
 - Camera mount angle: not decided yet. §4 compares the options and **recommends 45° down, turned 90° (portrait)**.
 - **No MTF-01 optical flow. The only extra sensor is a Benewake TF-Luna** (single-point LiDAR). §0 below says what that changes.
 
+**Status (later on 2026-12-01): the software items of §6.2 are written** and flown in ArduCopter SITL (§8b):
+ExtNav parameters (`ardupilot/params_pushpak.parm`), marker-position code (`flight/marker_position.py`), single-camera
+capture (`camera/mono.py`), the `aruco` clearance source (`clearance_sources/aruco.py`), the Pi 4 setup
+(`pi/setup_pi.sh`: `ov9281,arducam` overlay, Pi 4 UARTs) and the service (`pi/pushpak.service`). Where §2 and §6.2
+below say "needs changing" or "to write", that was the state when this was written. The hardware steps of §6.1 and
+§7 are still open.
+
 ---
 
 ## 0. Update: no optical flow, only a TF-Luna

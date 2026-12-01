@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Live demo on this desktop: ArduCopter SITL flown by the vision pipeline, with the pipeline view.
+# STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers (README.md).
 #   sitl/live_demo.sh [10cm|15cm|20cm] [landscape|course]
 # Opens Chrome at http://127.0.0.1:8765/ (left camera, SGBM disparity, side view with the drone over the
 # course, live clearance numbers). QGroundControl on UDP 14550 shows the vehicle (GUIDED, altitude, attitude).

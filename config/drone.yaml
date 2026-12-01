@@ -19,19 +19,23 @@ sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4
   mount_height_above_gear_bottom_m: 0.07
 ir_projector_nm: 850
 
-# ArUco setup (Debug/Indoor_Autonomy_ArUco.md): ONE OV9281 board of the B0266 kit on the Raspberry Pi 4,
-# 45 deg down and turned 90 deg ("portrait": the 75 deg side looks along the course). The stereo `camera:` /
+# ArUco setup (Debug/Indoor_Autonomy_ArUco.md): ONE Arducam B0224 OV9281 on the Raspberry Pi 4,
+# 45 deg down and turned 90 deg ("portrait": the 110 deg side looks along the course). The stereo `camera:` /
 # `stereo:` sections above stay for the stereo pipeline (clearance_source: vision).
 mono_camera:
-  model: Arducam OV9281 (one board of the B0266 kit), 1 MP global shutter, monochrome, M12, no IR-cut
+  model: Arducam B0224 OV9281 1 MP global shutter, NoIR mono, M12 lens 130 deg (D) / 110 (H) / 90 (V)
   tilt_deg: 45.0                  # below horizontal
   portrait: true                  # sensor long side along the course
   height_above_gear_bottom_m: 0.12
   offset_ahead_of_centre_m: 0.10
-  hfov_long_deg: 75.0             # field of view across the sensor's long (1280 px) side
+  hfov_long_deg: 110.0            # field of view across the sensor's long (1280 px) side (Arducam spec). Only for the
+                                  # nominal pinhole model (sim, --no-calib): this wide lens has strong barrel distortion,
+                                  # real distances need config/mono_calib.yaml (perception.calibration mono-calibrate)
+  focus_range_m: [0.30, .inf]     # Arducam spec; the lens can be turned to focus closer (lock it at ~0.3 m)
   sensor_width: 1280
   sensor_height: 800
-  working_width: 640              # images are processed at 640 x 400
+  working_width: 960              # images are processed at 960 x 600: the 110 deg lens makes markers small, 640 px
+                                  # gave 7.7 mm median error in sim, 960 px 5.1 mm (13 ms/frame detection on the Pi 4)
   exposure_us: 3000               # short fixed exposure: sharp markers while moving
 aruco:
   dictionary: DICT_4X4_50

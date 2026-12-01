@@ -1,8 +1,9 @@
-"""Single OV9281 (one board of the Arducam B0266 kit) on the Raspberry Pi 4: grey frames for the ArUco pipeline.
+"""Single Arducam B0224 OV9281 (1 MP global shutter, NoIR mono, 110 deg (H) M12 lens) on the Raspberry Pi 4:
+grey frames for the ArUco pipeline.
 
 Pi 4 setup (pi/setup_pi.sh): /boot/firmware/config.txt has camera_auto_detect=0 and dtoverlay=ov9281,arducam
-(Arducam's OV9281 page); check with `rpicam-still --list-cameras`. The kit board connects to the Pi 4 CSI port with
-the kit's 15-pin <-> 22-pin cable. First hardware check: one kit board must work on its own (no CamArray HAT).
+(Arducam's OV9281 page); check with `rpicam-still --list-cameras`. The B0224 connects to the Pi 4 CSI port with its
+15-pin ribbon cable.
 
 read(attitude_rpy=None, position_ned=None) -> (grey image at the working size, capture time.monotonic())
 The arguments are ignored (same call as the simulated camera). The image keeps the sensor orientation; the 90 deg

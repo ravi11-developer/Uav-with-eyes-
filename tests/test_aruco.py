@@ -111,7 +111,9 @@ def test_clearance_matches_truth_on_a_smooth_pass(mode):
         clk.t += 0.05
         x = round(x + 0.01, 4)
     errs = np.array(errs)
-    assert np.median(np.abs(errs)) < 0.004
+    # 6 mm: the B0224's 110 deg lens makes markers ~1.5x smaller than the 75 deg lens this was first tuned for
+    # (4 mm then); ~5 mm at the 960 px working width (config/drone.yaml)
+    assert np.median(np.abs(errs)) < 0.006
     assert errs.max() < 0.02
 
 

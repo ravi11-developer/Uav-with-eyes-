@@ -1,5 +1,8 @@
 """C2 software-in-the-loop: the full vision pipeline closes the loop.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
     python -m sitl.run_sil --mode 10cm              # Python vehicle model, sim time (fast)
     python -m sitl.run_sil --mode 10cm --ap         # ArduCopter SITL (sitl/fresh_ardupilot.sh first), real time
 

@@ -1,5 +1,10 @@
 # Project 3: Chat Summary (handoff for a new chat)
 
+> **2026-12-01: the sensing changed again.** The drone now uses a **Raspberry Pi 4 Model B** and **one OV9281** board
+> of the B0266 kit reading **ArUco markers** glued on the terrain, for both the clearance and the horizontal position
+> (`VISION_POSITION_ESTIMATE`). No CamArray HAT, no Pi 5, no IR projector, no MTF-01 (not available); a TF-Luna is
+> logged only. Current design: `Debug/Indoor_Autonomy_ArUco.md`. The stereo plan below is history (the code is kept).
+
 > **2026-11-28: the project switched from PX4 to ArduCopter 4.7.3** (Pixhawk 2.4.8 flash size; see
 > `ardupilot/PARAMS_NOTES.md`). OFFBOARD is now GUIDED, `px4/` is now `ardupilot/`, ULogs are now `.bin`
 > DataFlash logs, and every SITL result in `reports/` was re-run on ArduCopter SITL. The PX4 details below are
@@ -162,5 +167,5 @@ Design choice for the code: config switches for `source: simulated | real camera
 
 ## 10. Overnight work (set up 2026-10-30, ~22:30)
 - **Repo:** `github.com/VaNsH-IIIT/pushpak-vimaan-terrain-clearance` (private). Collaborator invited: **`ravi11-developer` (Ravi)**. The local clone is `~/UAV-Project`.
-- **Plan:** `PLAN.md`. Two Claude Code sessions work through GitHub issues and PRs. **Claude A** (Vansh's laptop) does the flight side + documents; **Claude B** (Ravi's laptop) does perception. Visual HTML assembly guides come last. Work runs until 07:00 and **continues after 07:00 until the user stops it**.
+- **Plan (done, file removed 2026-12-01; see git history):** `PLAN.md`. Two Claude Code sessions work through GitHub issues and PRs. **Claude A** (Vansh's laptop) does the flight side + documents; **Claude B** (Ravi's laptop) does perception. Visual HTML assembly guides come last. Work runs until 07:00 and **continues after 07:00 until the user stops it**.
 - The user has authorised working in this repo (branches, PRs, issues). Never push directly to `main`.

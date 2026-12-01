@@ -1,5 +1,8 @@
 """Real capture from the Arducam B0266 stereo kit (2x OV9281 on the CamArray HAT) on the Pi 5.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
 Written by Claude A to Arducam's docs; it cannot be tested before the hardware arrives (day-1 check).
 The HAT merges both sensors into ONE side-by-side frame (hardware-synchronised), so a single
 capture gives a perfectly simultaneous pair: left half = camera on HAT port A (left, see docs/wiring.md).

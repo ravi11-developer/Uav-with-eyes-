@@ -1,5 +1,8 @@
 """B7: perception accuracy per scene type, +-IR dots, failure cases, speed.
 
+STEREO METHOD, KEPT AS HISTORY (2026-12-01): the drone now uses one OV9281 + ArUco markers
+(clearance_sources/aruco.py, camera/mono.py; README.md). This still runs in simulation with clearance_source: vision.
+
     python -m tools.eval_perception --out reports/perception      (~10-15 min on the laptop)
 
 For every (mode, terrain) the drone path comes from the closed-loop mission with the fake
