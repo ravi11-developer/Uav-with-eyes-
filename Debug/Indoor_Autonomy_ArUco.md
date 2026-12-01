@@ -362,6 +362,38 @@ Answered: ~~Pi 4 or 5~~ → **Pi 4 Model B**. ~~Which camera~~ → **one OV9281 
 
 ---
 
+## 8b. Simulation results: no mocap vs mocap (2026-12-01)
+
+Both methods were coded and flown in **ArduCopter 4.7.3 SITL** with GPS and optical flow off, the same ArUco clearance
+pipeline (one OV9281, 45° portrait, 50 ms camera delay, pixel noise, 2 % missed detections), the same 12 flights
+(2 courses × 20/15/10 cm × 2 seeds) plus 4 stress scenarios. Only the drone's position source differs.
+Full report: [reports/method_comparison.md](../reports/method_comparison.md). Code: branch `ardupilot-migration`
+(no mocap, `flight/marker_position.py`) and branch `mocap_exp` (mocap, `flight/mocap.py`, lab guide `Debug/Mocap_Setup.md`).
+
+| | No mocap (markers give position) | Mocap |
+|---|---|---|
+| Flights finished and landed | 12/12 | 12/12 |
+| Below the failsafe floor | 0 | 0 |
+| Clearance RMSE vs setpoint (mean) | 6.0 cm | 6.0 cm |
+| Lowest true clearance, 10 cm mode | 7.1 cm | 7.9 cm |
+| Horizontal position error RMS / worst | 8.4 / 20.5 mm | 5.1 / 10.9 mm |
+| Harsh camera (1 px noise, 20 % misses, 100 ms) | 2/2, position worst 21 mm | 2/2, worst 8 mm |
+| 30 cm of course without readable markers (2 places) | 4/4, no hover | 4/4, no hover |
+| **1 m without readable markers** | hovers, lands blind: **9.6 cm drift, estimate 32 cm wrong** | hovers, lands: **3.4 cm drift, estimate 7 mm** |
+
+![comparison](../reports/method_comparison.png)
+
+**What it means**
+- **Terrain clearance (the graded part) is the same with both methods.** The clearance comes from the markers in both
+  cases; the 6 cm RMSE is the controller's deliberate early climbs before steps, not the estimate (median clearance
+  error is mm-level).
+- **Mocap gives a better and more robust drone position**, and it keeps working when the markers can't be read. The
+  no-mocap position is good (≈ 1 cm) **as long as markers are in view**; without them it drifts.
+- In SITL the compass is perfect. On the real drone the compass is a known problem (§1.2), which favours mocap
+  (heading from the mocap, compass off).
+- Not simulated: real lens/focus/lighting, the mocap's infrared strobes on the OV9281 (no IR-cut filter), Wi-Fi delay,
+  the Pi 4's frame rate. Check those on the hardware (§7, `Debug/Mocap_Setup.md` §5).
+
 ## 9. References (check these yourself)
 
 **ArduPilot (official docs)**
