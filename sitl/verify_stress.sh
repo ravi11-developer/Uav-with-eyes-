@@ -41,3 +41,5 @@ for ((w = 0; w < WORKERS; w++)); do worker "$w" & done
 wait
 cat "$OUT"/parts/w*.jsonl > "$OUT/summary.jsonl"
 echo "stress batch done: $OUT/summary.jsonl"
+# The 1 m gap scenario (no_markers_long, --drop-markers 2.2:3.2, 2 seeds) was run separately with the same
+# settings and appended to summary.jsonl (2026-12-01).

@@ -89,6 +89,18 @@ def summarise(m: Mission, rec: TruthRecorder, truth: FakeTerrainSource, cfg: dic
             pos_err_rms_m=float(np.sqrt(np.mean(perr ** 2))), pos_err_max_m=float(perr.max()),
             cross_track_max_m=float(max(abs(tp[1]) for tp, _, _, _ in fol)),
             x_reached_m=float(max(tp[0] for tp, _, _, _ in fol)))
+    # Blind phase (vision lost -> hover -> land): how far the drone moved and how wrong its position estimate got.
+    i0 = next((i for i, r in enumerate(m.log) if r.phase == "VISION_LOST_HOVER"), None)
+    if i0 is not None:
+        seg = []
+        for r in m.log[i0:]:
+            tp, _ = rec.lookup(r.t)
+            if tp is not None and r.state != "DONE" and not (r.x == 0.0 and r.y == 0.0):   # origin resets at disarm
+                seg.append((tp[0], tp[1], r.x, r.y))
+        if seg:
+            a0 = np.array(seg)
+            out["lost_drift_max_m"] = float(np.hypot(a0[:, 0] - a0[0, 0], a0[:, 1] - a0[0, 1]).max())
+            out["lost_pos_err_max_m"] = float(np.hypot(a0[:, 2] - a0[:, 0], a0[:, 3] - a0[:, 1]).max())
     phases = [r.phase for r in m.log]
     out["vision_lost_events"] = sum(1 for a, b in zip(phases, phases[1:]) if b == "VISION_LOST_HOVER" and a != b)
     out["vision_lost_s"] = phases.count("VISION_LOST_HOVER") / cfg["rate_hz"]
