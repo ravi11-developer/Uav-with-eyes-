@@ -234,7 +234,7 @@ Print rules:
 - **One row along the centre line**, **one marker every 10 cm**, numbered in flight order (ID 0 at the start).
 - **On every surface the drone flies over**: floor sections, box tops and ramps. On a ramp the marker lies flat on
   the slope; its pose then gives the slope angle directly (brief item 7, "sloped or differently oriented sections").
-- Put **the first marker on each box top close to its front edge** (≈ 1 cm in). That's the one that warns of the step.
+- On **every surface** (each box top, each ramp, each stretch of floor), put the **first and last tile flush with its two edges** (paper edge on the cardboard edge), then the others evenly between, **at most 10 cm apart**. The camera only measures where there is a tile: an uncovered strip at the end of a box top is invisible, and in the simulation that made the drone think it had already left the box (fixed by this rule, `sim/marker_camera.py`).
 - Keep each marker **flat and whole on one face**. Don't bend one over a box edge; leave a gap instead.
 - Same rotation for every marker (the printed arrow pointing in the flight direction). Clearance doesn't need this,
   but it makes the yaw from the markers consistent if you use it later.

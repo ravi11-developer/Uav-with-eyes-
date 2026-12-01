@@ -1,0 +1,44 @@
+{
+ "flights": 12,
+ "done": 12,
+ "success_rate": 1.0,
+ "below_floor": 0,
+ "vision_lost_events": 0,
+ "per_mode": {
+  "20cm": {
+   "clearance_rmse_m": 0.0664135827145221,
+   "min_true_clearance_m": 0.15759545514035836,
+   "vision_err_rms_m": 0.03285109531759353,
+   "vision_optimistic_p99_m": 0.013161850739830974,
+   "pos_err_rms_m": 0.009929724600967083,
+   "pos_err_max_m": 0.020511357010012703,
+   "cross_track_max_m": 0.016617143165062177,
+   "done": 4,
+   "flights": 4
+  },
+  "15cm": {
+   "clearance_rmse_m": 0.05905860381542858,
+   "min_true_clearance_m": 0.12050359927653745,
+   "vision_err_rms_m": 0.034802702012166384,
+   "vision_optimistic_p99_m": 0.012064375119747131,
+   "pos_err_rms_m": 0.008212189136306836,
+   "pos_err_max_m": 0.016130646005313266,
+   "cross_track_max_m": 0.016561401420024446,
+   "done": 4,
+   "flights": 4
+  },
+  "10cm": {
+   "clearance_rmse_m": 0.05511329321566822,
+   "min_true_clearance_m": 0.0708287531546489,
+   "vision_err_rms_m": 0.031998207135607915,
+   "vision_optimistic_p99_m": 0.010263307628388573,
+   "pos_err_rms_m": 0.006991176066621426,
+   "pos_err_max_m": 0.014008441581875147,
+   "cross_track_max_m": 0.01680329056070828,
+   "done": 4,
+   "flights": 4
+  }
+ },
+ "tfluna_valid_fraction": 0.9506806239034818,
+ "tfluna_err_rms_m": 0.021184340529703933
+}
