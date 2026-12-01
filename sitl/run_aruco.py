@@ -30,7 +30,7 @@ from clearance_sources.aruco import ArucoSource
 from clearance_sources.fake_terrain import COURSE_END_X, FakeTerrainSource
 from flight.mission import Mission
 from flight.position_sources import make_position_source
-from sim.marker_camera import SimMarkerCamera
+from sim.marker_camera import SimMarkerCamera, layout_markers
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 
@@ -131,6 +131,10 @@ def main(argv=None):
     ap.add_argument("--miss-rate", type=float, default=0.02)
     ap.add_argument("--end-x", type=float, default=None)
     ap.add_argument("--tfluna", action="store_true", help="score a simulated TF-Luna (logged only, never control)")
+    ap.add_argument("--label", default="", help="scenario name stored in the SUMMARY line")
+    ap.add_argument("--drop-markers", action="append", default=[], metavar="X0:X1",
+                    help="stress test: the camera never sees the markers between X0 and X1 m (torn off, glare); "
+                         "the position map still lists them. Repeatable.")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
@@ -147,10 +151,15 @@ def main(argv=None):
         veh = MavlinkBridge(a.url, rate_hz=cfg["rate_hz"], ground_truth=True,
                             truth_for_control=a.position == "gps")
         true_pose = veh.true_pose
-    cam = SimMarkerCamera(cfg, a.terrain, pose_fn=None if a.sim else true_pose, latency_s=a.latency,
+    ar = cfg["drone"]["aruco"]
+    from clearance_sources.fake_terrain import Terrain
+    layout = layout_markers(Terrain.named(a.terrain), pitch=ar["pitch_m"], tile=ar["tile_size_m"])
+    drops = [tuple(float(v) for v in d.split(":")) for d in a.drop_markers]
+    seen = [mk for mk in layout if not any(x0 <= mk.x <= x1 for x0, x1 in drops)]
+    cam = SimMarkerCamera(cfg, a.terrain, markers=seen, pose_fn=None if a.sim else true_pose, latency_s=a.latency,
                           pixel_noise_px=a.pixel_noise, miss_rate=a.miss_rate, seed=a.seed, clock=veh.time)
     src = ArucoSource(cfg, camera=cam, clock=veh.time)
-    pos_src = make_position_source(a.position, cfg, veh, src, markers=cam.markers, seed=a.seed)
+    pos_src = make_position_source(a.position, cfg, veh, src, markers=layout, seed=a.seed)
     if pos_src is not None:
         pos_src.start()
     truth = FakeTerrainSource(cfg, terrain=a.terrain, clock=veh.time)
@@ -181,6 +190,8 @@ def main(argv=None):
                         f"{r.vz:.3f}", f"{tx:.4f}", f"{ty:.4f}", f"{tz:.4f}",
                         f"{truth.truth((tx, 0, tz)) if tp else math.nan:.4f}", truth.terrain.label(tx) if tp else ""])
     extra = dict(terrain=a.terrain, position=a.position, seed=a.seed, sim=a.sim, log=str(out),
+                 latency_s=a.latency, pixel_noise_px=a.pixel_noise, miss_rate=a.miss_rate, drop_markers=a.drop_markers,
+                 label=a.label,
                  ms_per_tick=wall / max(1, len(m.log)) * 1000, markers=len(cam.markers),
                  aruco_empty_frames=src.empty_frames, aruco_frames=src.frames)
     if pos_src is not None and hasattr(pos_src, "stats"):
