@@ -1,0 +1,134 @@
+{
+ "base_mode": 81,
+ "custom_mode": 0,
+ "statustext": [
+  "ArduCopter V4.7.3 (d9c5097c)",
+  "ChibiOS: d103983f",
+  "fmuv3 0028003B 3538510E 39363831",
+  "IOMCU: 420 1001 411FC231",
+  "RCOut: PWM:1-14",
+  "IMU0: fast sampling enabled 8.0kHz/1.0kHz",
+  "Frame: QUAD/X",
+  "PreArm: RC not found",
+  "PreArm: Battery 1 low voltage failsafe"
+ ],
+ "voltage_V": 0.365,
+ "fw": "4.7.3 type255",
+ "board_version": 589824,
+ "param_count": 1009,
+ "params_received": 1009,
+ "log_entries": [
+  {
+   "id": 1,
+   "size": 1859584,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 2,
+   "size": 864256,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 3,
+   "size": 733184,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 4,
+   "size": 909312,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 5,
+   "size": 1245184,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 6,
+   "size": 663552,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 7,
+   "size": 704512,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 8,
+   "size": 1134592,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 9,
+   "size": 7548928,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 10,
+   "size": 9031680,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 11,
+   "size": 6422528,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 12,
+   "size": 11239424,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 13,
+   "size": 4046848,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 14,
+   "size": 294912,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 15,
+   "size": 688128,
+   "time_utc": 315532800,
+   "num_logs": 16,
+   "last": 16
+  },
+  {
+   "id": 16,
+   "size": 1761280,
+   "time_utc": 0,
+   "num_logs": 16,
+   "last": 16
+  }
+ ]
+}

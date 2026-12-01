@@ -1,0 +1,53 @@
+{
+ "autopilot": 3,
+ "type": 2,
+ "base_mode": 81,
+ "armed": false,
+ "custom_mode": 0,
+ "sysid": 1,
+ "fw": "4.7.3 type255",
+ "board_version": 589824,
+ "param_count": 990,
+ "params_received": 990,
+ "live": {
+  "att_samples": 161,
+  "roll_deg_mean": 1.0434556615910289,
+  "pitch_deg_mean": -0.3653240089279745,
+  "roll_deg_range": [
+   1.0270979140120127,
+   1.0556506660636047
+  ],
+  "pitch_deg_range": [
+   -0.36950365582459593,
+   -0.3589882060713911
+  ],
+  "rc_mean_ch1_8": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "rc_rssi": 255,
+  "sys_status": {
+   "voltage_V": 0.0,
+   "present": 1399913487,
+   "enabled": 1348508687,
+   "health": 1198562319
+  }
+ },
+ "statustext": [
+  "ArduCopter V4.7.3 (d9c5097c)",
+  "ChibiOS: d103983f",
+  "fmuv3 0028003B 3538510E 39363831",
+  "IOMCU: 420 1001 411FC231",
+  "RCOut: PWM:1-14",
+  "IMU0: fast sampling enabled 8.0kHz/1.0kHz",
+  "Frame: QUAD/X",
+  "PreArm: RC not found",
+  "PreArm: RC not found"
+ ]
+}

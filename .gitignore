@@ -8,3 +8,4 @@ sim/data/
 reports/demo/
 .devcontainer/
 .vscode/
+Debug/board_dump_*/logs/
