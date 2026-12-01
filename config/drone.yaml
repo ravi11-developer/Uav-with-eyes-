@@ -18,3 +18,25 @@ landing_gear_height_m: 0.12
 sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4-30 cm)
   mount_height_above_gear_bottom_m: 0.07
 ir_projector_nm: 850
+
+# ArUco setup (Debug/Indoor_Autonomy_ArUco.md): ONE OV9281 board of the B0266 kit on the Raspberry Pi 4,
+# 45 deg down and turned 90 deg ("portrait": the 75 deg side looks along the course). The stereo `camera:` /
+# `stereo:` sections above stay for the stereo pipeline (clearance_source: vision).
+mono_camera:
+  model: Arducam OV9281 (one board of the B0266 kit), 1 MP global shutter, monochrome, M12, no IR-cut
+  tilt_deg: 45.0                  # below horizontal
+  portrait: true                  # sensor long side along the course
+  height_above_gear_bottom_m: 0.12
+  offset_ahead_of_centre_m: 0.10
+  hfov_long_deg: 75.0             # field of view across the sensor's long (1280 px) side
+  sensor_width: 1280
+  sensor_height: 800
+  working_width: 640              # images are processed at 640 x 400
+  exposure_us: 3000               # short fixed exposure: sharp markers while moving
+aruco:
+  dictionary: DICT_4X4_50
+  marker_size_m: 0.080            # black square edge: MEASURE the print and put the measured value here
+  tile_size_m: 0.098              # printed tile incl. the white border, glued flat on the surface
+  pitch_m: 0.10                   # one marker every 10 cm along the course centre line
+  min_side_px: 15                 # smaller detections are ignored (pose too noisy)
+  max_view_angle_deg: 75          # markers seen more obliquely than this are ignored

@@ -1,7 +1,8 @@
-"""Drone entry point (runs on the Pi 5, started by pi/pushpak.service).
+"""Drone entry point (runs on the Raspberry Pi 4, started by pi/pushpak.service).
 
-    python -m flight.main --url /dev/ttyAMA0,921600
-The clearance source comes from config/modes.yaml (vision on the drone).
+    python -m flight.main --url /dev/serial0,921600
+The clearance source (aruco on the drone) and the horizontal position source (aruco markers or mocap; no GPS, no
+optical flow indoors) come from config/modes.yaml; --position overrides the position source.
 Nothing moves until the pilot arms and flips the FS-i6X mode switch to GUIDED.
 Each run writes ~/pushpak_logs/<date>_<mode>.csv for tools/analyze_logs.py.
 """
@@ -17,17 +18,16 @@ from clearance_sources import load_config, make_source
 
 from .bridge import MavlinkBridge
 from .mission import Mission
+from .position_sources import make_position_source
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="/dev/ttyAMA0,921600")
+    ap.add_argument("--url", default="/dev/serial0,921600")
     ap.add_argument("--mode", default=None)
     ap.add_argument("--course-end-x", type=float, default=6.2)
     ap.add_argument("--log-dir", default=str(Path.home() / "pushpak_logs"))
-    ap.add_argument("--mtf01", default=None,
-                    help="MTF-01 on a Pi UART (wiring option B), e.g. /dev/ttyAMA2,115200: "
-                         "forward flow to ArduPilot, log the ToF as ground truth")
+    ap.add_argument("--position", default=None, help="aruco | mocap (default: config/modes.yaml position_source)")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
@@ -35,9 +35,10 @@ def main(argv=None):
     source = make_source(cfg)
     log_dir = Path(a.log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
-    if a.mtf01:
-        from .mtf01 import Mtf01Forwarder
-        Mtf01Forwarder(a.mtf01, bridge.m, log_path=str(log_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_mtf01_tof.csv")).start()
+    pos_src = make_position_source(a.position or cfg["position_source"], cfg, bridge, source,
+                                   log_dir=log_dir)
+    if pos_src is not None:
+        pos_src.start()                         # streams the position from boot: the EKF needs it before arming
     while True:                                 # one mission per GUIDED engagement
         m = Mission(cfg, bridge, source, course_end_x=a.course_end_x, pilot_starts=True)
         result = m.run()

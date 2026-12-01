@@ -12,6 +12,15 @@ Workflow on the real drone (docs/test_plan.md T1):
        -> config/stereo_calib.yaml (K1, D1, K2, D2, R, T, R1, R2, P1, P2, Q, RMS, image size)
   4. Check: RMS < 0.5 px, |T| = 60 mm +- 2 mm, rectified row error < 0.5 px (printed).
 The depth pipeline loads the maps with load_rectify_maps(cfg).
+
+Single camera (ArUco setup, one OV9281 on the Pi 4), with the printed ChArUco board
+(Debug/aruco/charuco_calibration_7x10_25mm_A4.pdf: 7 x 10 squares of 25 mm, 18 mm markers, DICT_5X5_100):
+  1. Lock the focus first (~30 cm). Measure one printed square; pass it as --square if it is not 25.0 mm.
+  2. python -m perception.calibration mono-capture --out mono_imgs/ -n 25
+       Hold the board at 0.2-0.8 m, tilted, in every part of the image (corners too).
+  3. python -m perception.calibration mono-calibrate mono_imgs/ [--square 0.025]
+       -> config/mono_calib.yaml (K, D at the capture size, RMS). Check: RMS < 0.5 px.
+clearance_sources/aruco.py loads it with load_mono_calib(cfg) (scaled to the 640 px working width).
 """
 from __future__ import annotations
 
@@ -24,6 +33,8 @@ import numpy as np
 import yaml
 
 CALIB_PATH = Path(__file__).resolve().parent.parent / "config" / "stereo_calib.yaml"
+MONO_CALIB_PATH = Path(__file__).resolve().parent.parent / "config" / "mono_calib.yaml"
+CHARUCO = dict(squares=(7, 10), square_m=0.025, marker_m=0.018, dictionary="DICT_5X5_100")
 PATTERN = (9, 6)          # inner corners
 SQUARE_M = 0.025
 
@@ -92,6 +103,73 @@ def load_rectify_maps(cfg: dict | None = None, path: Path = CALIB_PATH):
     return rectify_maps(yaml.safe_load(Path(path).read_text()))
 
 
+def charuco_board(square_m: float = CHARUCO["square_m"], marker_m: float | None = None):
+    """The printed board. marker_m defaults to the printed ratio (18/25 of the square)."""
+    marker_m = square_m * CHARUCO["marker_m"] / CHARUCO["square_m"] if marker_m is None else marker_m
+    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, CHARUCO["dictionary"]))
+    return cv2.aruco.CharucoBoard(CHARUCO["squares"], square_m, marker_m, d)
+
+
+def charuco_corners(gray: np.ndarray, board):
+    """(object points, image points) of the detected ChArUco corners, or None if fewer than 8."""
+    cc, ci, _, _ = cv2.aruco.CharucoDetector(board).detectBoard(gray)
+    if ci is None or len(ci) < 8:
+        return None
+    obj, img = board.matchImagePoints(cc, ci)
+    return obj, img
+
+
+def calibrate_mono(images, square_m: float = CHARUCO["square_m"]) -> dict:
+    """images: grey frames of the ChArUco board. Returns {image_size, K, D, rms_px, n_views}."""
+    board = charuco_board(square_m)
+    objs, imgs = [], []
+    for g in images:
+        r = charuco_corners(g, board)
+        if r is not None:
+            objs.append(r[0])
+            imgs.append(r[1])
+    if len(objs) < 8:
+        raise ValueError(f"only {len(objs)} usable views (need >= 8)")
+    size = images[0].shape[::-1]
+    rms, K, D, _, _ = cv2.calibrateCamera(objs, imgs, size, None, None)
+    return {"image_size": list(size), "rms_px": float(rms), "n_views": len(objs), "square_m": square_m,
+            "K": K.tolist(), "D": D.ravel().tolist()}
+
+
+def load_mono_calib(cfg: dict, path: Path = MONO_CALIB_PATH):
+    """(K, D) scaled to the ArUco working size. Raises if not calibrated yet."""
+    from perception.geometry import mono_image_size
+    if not Path(path).exists():
+        raise FileNotFoundError(f"{path} missing: run `python -m perception.calibration mono-calibrate` first")
+    c = yaml.safe_load(Path(path).read_text())
+    K = np.array(c["K"], dtype=np.float64)
+    s = mono_image_size(cfg["drone"]["mono_camera"])[0] / c["image_size"][0]
+    K[:2] *= s
+    return K, np.array(c["D"], dtype=np.float64)
+
+
+def _mono_capture(out: Path, n: int):
+    import time
+    from camera.mono import MonoCamera
+    from clearance_sources.base import load_config
+    cfg = load_config()
+    cfg["drone"]["mono_camera"]["working_width"] = cfg["drone"]["mono_camera"]["sensor_width"]   # full resolution
+    cam = MonoCamera(cfg)
+    board = charuco_board()
+    out.mkdir(parents=True, exist_ok=True)
+    kept = 0
+    try:
+        while kept < n:
+            g, _ = cam.read()
+            if charuco_corners(g, board) is not None:
+                cv2.imwrite(str(out / f"{kept:03d}.png"), g)
+                kept += 1
+                print(f"kept {kept}/{n}: move the board")
+                time.sleep(1.0)
+    finally:
+        cam.close()
+
+
 def _capture(out: Path, n: int):
     from camera.arducam import ArducamStereo
     cam = ArducamStereo()
@@ -120,9 +198,25 @@ def main(argv=None):
     k = sub.add_parser("calibrate")
     k.add_argument("folder")
     k.add_argument("--out", default=str(CALIB_PATH))
+    mc = sub.add_parser("mono-capture")
+    mc.add_argument("--out", default="mono_imgs")
+    mc.add_argument("-n", type=int, default=25)
+    mk = sub.add_parser("mono-calibrate")
+    mk.add_argument("folder")
+    mk.add_argument("--square", type=float, default=CHARUCO["square_m"], help="measured square size (m)")
+    mk.add_argument("--out", default=str(MONO_CALIB_PATH))
     a = ap.parse_args(argv)
     if a.cmd == "capture":
         _capture(Path(a.out), a.n)
+        return
+    if a.cmd == "mono-capture":
+        _mono_capture(Path(a.out), a.n)
+        return
+    if a.cmd == "mono-calibrate":
+        imgs = [cv2.imread(f, cv2.IMREAD_GRAYSCALE) for f in sorted(glob.glob(str(Path(a.folder) / "*.png")))]
+        calib = calibrate_mono(imgs, a.square)
+        save(calib, Path(a.out))
+        print(f"RMS {calib['rms_px']:.3f} px from {calib['n_views']} views, fx {calib['K'][0][0]:.1f} px -> {a.out}")
         return
     lefts = sorted(glob.glob(str(Path(a.folder) / "*_left.png")))
     pairs = [(cv2.imread(f, cv2.IMREAD_GRAYSCALE), cv2.imread(f.replace("_left", "_right"), cv2.IMREAD_GRAYSCALE))

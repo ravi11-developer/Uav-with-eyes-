@@ -6,6 +6,8 @@
 - Takes off with MAV_CMD_NAV_TAKEOFF (ArduCopter GUIDED does not lift off from velocity setpoints).
 - Sets the EKF origin (SET_GPS_GLOBAL_ORIGIN) at start-up: indoors there is no GPS, and without an
   origin ArduPilot publishes no local position and refuses GUIDED. A GPS origin (SITL) takes precedence.
+- Sends the companion's horizontal position as VISION_POSITION_ESTIMATE (external navigation, VISO_TYPE 1):
+  from the ArUco markers or from motion capture (send_vision_position).
 
 Course frame: positions and velocities in the Vehicle interface are NED rotated by the heading
 the drone had when it was armed, so x = along the course wherever the drone is pointed (the
@@ -59,12 +61,23 @@ M_PER_DEG = 111_320.0
 
 
 class MavlinkBridge:
+    # Defaults for the external-navigation / truth attributes (also for bridges built without __init__ in tests).
+    truth_for_control = False
+    _origin_truth = None
+    _yaw0_truth = 0.0
+    _vision_yaw0 = None
+    _truth_rp = (0.0, 0.0)
+    statustexts = None
+
     def __init__(self, url: str = "tcp:127.0.0.1:5760", rate_hz: float = 20.0,
                  source_system: int = 245, heartbeat_timeout_s: float = 30.0,
-                 ground_truth: bool = False):
-        """ground_truth=True (SITL only): position_ned() comes from the simulator's true pose
-        (SIM_STATE) instead of the EKF. The fake clearance must be computed from the true height,
-        like a camera would see it; the baro-based EKF height drifts by several cm.
+                 ground_truth: bool = False, truth_for_control: bool = True):
+        """ground_truth=True (SITL only): read the simulator's true pose (SIM_STATE) too.
+        truth_for_control (with ground_truth): position_ned() returns the truth instead of the EKF. True for the
+        fake clearance (it must be computed from the true height, like a camera would see it; the baro-based EKF
+        height drifts by several cm). False when the position SOURCE is under test (ArUco / mocap external
+        navigation): the mission then flies on the EKF estimate like the real drone, and only the simulated
+        camera uses true_pose().
         SIM_STATE positions are quantised to 1 cm (ArduPilot's integer Location) but its NED velocities are
         exact, so the truth is the integrated velocity, pulled slowly toward the quantised position."""
         self.m = mavutil.mavlink_connection(url, source_system=source_system)
@@ -92,7 +105,13 @@ class MavlinkBridge:
         self._yaw0 = 0.0                 # heading at arming (EKF estimate): rotates velocity commands
         self._yaw0_pos = 0.0             # heading used to rotate positions (true heading in SITL)
         self._truth_yaw = None
+        self._truth_rp = (0.0, 0.0)
         self.ground_truth = ground_truth
+        self.truth_for_control = ground_truth and truth_for_control
+        self._origin_truth = None        # truth (lat, lon, alt) at arming (ground_truth only)
+        self._yaw0_truth = 0.0
+        self._vision_yaw0 = None         # EKF heading when the first vision position was sent (course -> NED)
+        self.statustexts: list[str] = []
         self._truth = None               # (lat_deg, lon_deg, alt_m) from the simulator (fused, see above)
         self._truth_t = None
         self._t_start = time.monotonic()
@@ -152,8 +171,11 @@ class MavlinkBridge:
         elif typ == "SIM_STATE":
             self._fuse_truth(msg, time.monotonic())
             self._truth_yaw = msg.yaw
+            self._truth_rp = (msg.roll, msg.pitch)
         elif typ == "STATUSTEXT":
             print(f"[AP] {msg.text}")
+            if self.statustexts is not None:
+                self.statustexts.append(f"{time.monotonic() - self._t_start:7.2f}s {msg.text}")
 
     def _fuse_truth(self, msg, now: float):
         meas = (msg.lat_int * 1e-7, msg.lon_int * 1e-7, msg.alt)
@@ -200,8 +222,9 @@ class MavlinkBridge:
             return self._att
 
     def _current(self):
-        """Raw position (call with the lock held): EKF local NED, or simulator truth (lat, lon, alt)."""
-        if self.ground_truth:
+        """Raw position used for control (call with the lock held): EKF local NED, or simulator truth
+        (lat, lon, alt) when truth_for_control."""
+        if self.truth_for_control:
             if self._truth is None:
                 raise RuntimeError("no SIM_STATE ground truth (SITL only)")
             return self._truth
@@ -210,16 +233,32 @@ class MavlinkBridge:
     def _set_origin(self):
         """Call with the lock held."""
         self._origin = self._current()
-        self._yaw0 = self._att[2]
+        # With external navigation the course frame was fixed when the first vision position was sent: keep it,
+        # so the EKF frame, the marker map and the course frame agree.
+        self._yaw0 = self._vision_yaw0 if self._vision_yaw0 is not None else self._att[2]
+        if self.ground_truth:
+            self._origin_truth = self._truth
+            self._yaw0_truth = self._truth_yaw if self._truth_yaw is not None else self._yaw0
         # SITL ground truth: positions are true, so rotate them with the TRUE heading. Using the EKF's
         # estimated yaw here tilts the course line by its few-degree yaw error (tens of cm over 6 m).
-        self._yaw0_pos = self._truth_yaw if (self.ground_truth and self._truth_yaw is not None) else self._yaw0
+        self._yaw0_pos = self._yaw0_truth if self.truth_for_control else self._yaw0
 
     def position_age(self) -> float:
         """Seconds since the last LOCAL_POSITION_NED (the mission hovers if this grows)."""
-        if self.ground_truth:
+        if self.truth_for_control:
             return 0.0
         return time.monotonic() - self._pos_t if self._pos_t else math.inf
+
+    @staticmethod
+    def _truth_ned(pos, origin):
+        lat0 = math.radians(origin[0])                  # flat-earth lat/lon/alt -> NED metres
+        return ((pos[0] - origin[0]) * M_PER_DEG, (pos[1] - origin[1]) * M_PER_DEG * math.cos(lat0),
+                -(pos[2] - origin[2]))
+
+    @staticmethod
+    def _rotate(n, e, d, yaw):
+        c, s = math.cos(yaw), math.sin(yaw)
+        return (c * n + s * e, -s * n + c * e, d)
 
     def position_ned(self):
         """Course-frame position (x along the heading at arming, y right, z down) relative to
@@ -229,15 +268,44 @@ class MavlinkBridge:
             pos = self._current() if origin is not None else None
         if origin is None:
             return (0.0, 0.0, 0.0)
-        if self.ground_truth:                       # flat-earth lat/lon/alt -> NED metres
-            lat0 = math.radians(origin[0])
-            n, e, d = ((pos[0] - origin[0]) * M_PER_DEG,
-                       (pos[1] - origin[1]) * M_PER_DEG * math.cos(lat0),
-                       -(pos[2] - origin[2]))
+        if self.truth_for_control:
+            n, e, d = self._truth_ned(pos, origin)
         else:
             n, e, d = (p - o for p, o in zip(pos, origin))
-        c, s = math.cos(self._yaw0_pos), math.sin(self._yaw0_pos)
-        return (c * n + s * e, -s * n + c * e, d)
+        return self._rotate(n, e, d, self._yaw0_pos)
+
+    def true_pose(self):
+        """SITL truth in the course frame: (x, y, z, roll, pitch, yaw relative to the course). Before arming the
+        origin is the current point (the drone sits on the start line)."""
+        with self._lock:
+            tr, yaw = self._truth, self._truth_yaw
+            origin = self._origin_truth or tr
+            yaw0 = self._yaw0_truth if self._origin_truth is not None else (yaw or 0.0)
+            roll, pitch = self._truth_rp
+        if tr is None:
+            raise RuntimeError("no SIM_STATE ground truth (SITL only)")
+        x, y, z = self._rotate(*self._truth_ned(tr, origin), yaw0)
+        return (x, y, z, roll, pitch, (yaw or 0.0) - yaw0)
+
+    def ekf_yaw(self) -> float:
+        with self._lock:
+            return self._att[2]
+
+    def send_vision_position(self, x: float, y: float, z: float | None, yaw: float, t_capture: float,
+                             roll: float = 0.0, pitch: float = 0.0, reset_counter: int = 0) -> None:
+        """External navigation (VISO_TYPE 1). x, y: course frame (m, from the marker map / mocap origin); yaw:
+        relative to the course. The course frame is turned into the EKF's NED with the EKF heading at the first
+        call (the drone stands on the start line facing the course). z None: the EKF's own z (height comes from
+        the baro, EK3_SRC1_POSZ 1). t_capture: time.monotonic() of the camera frame / mocap sample."""
+        with self._lock:
+            if self._vision_yaw0 is None:
+                self._vision_yaw0 = self._att[2]
+            yaw0 = self._vision_yaw0
+            z_ekf = self._pos[2]
+        c, s = math.cos(yaw0), math.sin(yaw0)
+        n, e = c * x - s * y, s * x + c * y
+        self.m.mav.vision_position_estimate_send(int(t_capture * 1e6), n, e, z_ekf if z is None else z,
+                                                 roll, pitch, yaw0 + yaw, reset_counter=reset_counter)
 
     def mode(self) -> int:
         with self._lock:

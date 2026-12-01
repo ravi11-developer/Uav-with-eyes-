@@ -1,0 +1,17 @@
+# SITL only, loaded AFTER params_pushpak.parm and params_sitl_overrides.parm (sitl/fresh_ardupilot.sh with
+# PARAMS_EXTRA=ardupilot/params_sitl_extnav.parm). Indoor setup without GPS and without optical flow: the
+# horizontal position comes from the companion as VISION_POSITION_ESTIMATE (external navigation), either from
+# the ArUco markers (flight/marker_position.py) or from a motion-capture system (flight/mocap.py).
+# Height stays on the baro, heading on the compass (the mocap branch overrides the yaw source).
+GPS1_TYPE 0
+FLOW_TYPE 0
+VISO_TYPE 1
+EK3_SRC1_POSXY 6
+EK3_SRC1_VELXY 0
+EK3_SRC1_POSZ 1
+EK3_SRC1_VELZ 0
+EK3_SRC1_YAW 1
+# VISO_* sub-parameters exist only after VISO_TYPE is set and the autopilot rebooted (second load pass).
+VISO_DELAY_MS 50
+VISO_POS_M_NSE 0.05
+VISO_YAW_M_NSE 0.1

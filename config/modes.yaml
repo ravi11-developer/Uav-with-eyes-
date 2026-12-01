@@ -1,6 +1,7 @@
 # One switch between the two clearance modes. Same hardware, only these values change.
 mode: 20cm                 # 20cm | 10cm  (test order: 20 -> 15 -> 10)
-clearance_source: fake     # fake (SITL fake terrain) | vision (stereo pipeline)
+clearance_source: fake     # fake (SITL fake terrain) | vision (stereo pipeline) | aruco (ArUco markers, one camera)
+position_source: gps       # gps (SITL only) | aruco (marker positions) | mocap (motion capture): horizontal position for the EKF
 camera_source: simulated   # simulated (sim/stereo_renderer) | real (Arducam Camarray)
 
 common:

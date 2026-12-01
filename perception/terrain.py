@@ -100,9 +100,13 @@ class TerrainMap:
     """1-D terrain map along world x with vision-registered height (see module doc)."""
 
     def __init__(self, cfg: dict, bin_m: float = 0.01, half_width: float = 0.10, step_threshold_m: float = 0.02,
-                 min_overlap_bins: int = 6, alpha: float = 0.5, use_planes: bool = False):
+                 min_overlap_bins: int = 6, alpha: float = 0.5, use_planes: bool = False, fill_gaps_m: float = 0.0):
         """use_planes: drop points that fit none of the RANSAC planes. Off by default: a small
-        surface (the 10 cm narrow box top) has too few points for a plane and would be dropped."""
+        surface (the 10 cm narrow box top) has too few points for a plane and would be dropped.
+        fill_gaps_m: unmapped bins under the footprint within this distance of mapped bins count as the HIGHER
+        of their nearest mapped neighbours (conservative). For sparse surfaces such as ArUco tiles, where the
+        surface between two tiles or past the last tile is never measured. 0 = off (stereo: dense points)."""
+        self.fill_bins = int(round(fill_gaps_m / bin_m))
         self.cfg = cfg
         self.half = cfg["drone"]["footprint_half_length_m"]
         self.tol = cfg["ransac_inlier_m"]
@@ -158,6 +162,15 @@ class TerrainMap:
         # +-1 bin of padding: bin quantisation must never make the footprint look clear of an edge.
         k0, k1 = self._key(x_world - self.half) - 1, self._key(x_world + self.half) + 1
         fp = [self.map[k] for k in range(k0, k1 + 1) if k in self.map]
+        if self.fill_bins:
+            for k in range(k0, k1 + 1):
+                if k in self.map:
+                    continue
+                near = [self.map[j] for j in (next((k - d for d in range(1, self.fill_bins + 1) if k - d in self.map), None),
+                                              next((k + d for d in range(1, self.fill_bins + 1) if k + d in self.map), None))
+                        if j is not None]
+                if near:
+                    fp.append(max(near))
         if not fp:                                       # nothing mapped under us yet: nearest seen surface
             fp = [self.map[keys[np.argmin(xa)]]]
         s_fp = max(fp)
