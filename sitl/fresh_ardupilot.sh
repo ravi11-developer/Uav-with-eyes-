@@ -7,12 +7,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python}
+URL="tcp:127.0.0.1:$((5760 + 10 * ${AP_INSTANCE:-0}))"
 sitl/ardupilot.sh start >/dev/null
 for pass in 1 2; do
-  $PY -m tools.load_params ardupilot/params_pushpak.parm >/dev/null || true   # FLOW_* sub-params stay MISSING (SITL: FLOW_TYPE 0)
-  $PY -m tools.load_params ardupilot/params_sitl_overrides.parm >/dev/null || true
-  [ -n "${PARAMS_EXTRA:-}" ] && { $PY -m tools.load_params "$PARAMS_EXTRA" >/dev/null || true; }
+  $PY -m tools.load_params ardupilot/params_pushpak.parm --url "$URL" >/dev/null || true   # FLOW_* sub-params stay MISSING (SITL: FLOW_TYPE 0)
+  $PY -m tools.load_params ardupilot/params_sitl_overrides.parm --url "$URL" >/dev/null || true
+  [ -n "${PARAMS_EXTRA:-}" ] && { $PY -m tools.load_params "$PARAMS_EXTRA" --url "$URL" >/dev/null || true; }
   sitl/ardupilot.sh restart >/dev/null
 done
-$PY -m tools.load_params "${PARAMS_EXTRA:-ardupilot/params_sitl_overrides.parm}" --check-only | tail -1
+$PY -m tools.load_params "${PARAMS_EXTRA:-ardupilot/params_sitl_overrides.parm}" --url "$URL" --check-only | tail -1
 echo "ArduCopter SITL ready with Pushpak params"
