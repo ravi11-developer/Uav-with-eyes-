@@ -53,16 +53,26 @@ class TruthRecorder:
         self.rows.append((self._veh.time(), tp, self._veh.position_ned()))
         self._veh.step()
 
+    def lookup(self, t: float, max_dt: float = 0.1):
+        """(true pose, control pose) recorded closest to t (the end of the same control tick)."""
+        if not self.rows:
+            return None, None
+        if not hasattr(self, "_ts") or len(self._ts) != len(self.rows):
+            self._ts = np.array([r[0] for r in self.rows])
+        i = int(np.searchsorted(self._ts, t))
+        best = min((j for j in (i - 1, i) if 0 <= j < len(self.rows)), key=lambda j: abs(self._ts[j] - t))
+        if abs(self._ts[best] - t) > max_dt:
+            return None, None
+        return self.rows[best][1], self.rows[best][2]
+
 
 def summarise(m: Mission, rec: TruthRecorder, truth: FakeTerrainSource, cfg: dict, extra: dict) -> dict:
     """Metrics for the method comparison (FOLLOW = on the course, after the climb)."""
-    t_state = [(r.t, r.state, r.phase, r.clearance_m) for r in m.log]
-    by_t = {round(t, 4): (tp, cp) for t, tp, cp in rec.rows}
     fol = []
-    for (t, state, phase, est), r in zip(t_state, m.log):
-        tp, cp = by_t.get(round(t, 4), (None, None))
-        if state == "FOLLOW" and tp is not None:
-            fol.append((tp, (r.x, r.y, r.z), est, phase))
+    for r in m.log:
+        tp, _ = rec.lookup(r.t)
+        if r.state == "FOLLOW" and tp is not None:
+            fol.append((tp, (r.x, r.y, r.z), r.clearance_m, r.phase))
     out = dict(extra, result=m.state, mode=cfg["mode"], setpoint_m=cfg["setpoint_m"],
                floor_m=cfg["failsafe_floor_m"], n_follow=len(fol))
     if fol:
@@ -74,6 +84,8 @@ def summarise(m: Mission, rec: TruthRecorder, truth: FakeTerrainSource, cfg: dic
             min_true_clearance_m=float(tc.min()),
             vision_err_rms_m=float(np.sqrt(np.nanmean((est - tc) ** 2))),
             vision_max_optimistic_m=float(np.nanmax(est - tc)),
+            vision_optimistic_p99_m=float(np.nanpercentile(est - tc, 99)),
+            vision_optimistic_gt3cm_frac=float(np.nanmean((est - tc) > 0.03)),
             pos_err_rms_m=float(np.sqrt(np.mean(perr ** 2))), pos_err_max_m=float(perr.max()),
             cross_track_max_m=float(max(abs(tp[1]) for tp, _, _, _ in fol)),
             x_reached_m=float(max(tp[0] for tp, _, _, _ in fol)))
@@ -83,6 +95,26 @@ def summarise(m: Mission, rec: TruthRecorder, truth: FakeTerrainSource, cfg: dic
     out["landed_vision_lost"] = any("vision lost" in e for e in m.events)
     out["touched_down"] = any("touched down" in e for e in m.events)
     return out
+
+
+def tfluna_stats(m: Mission, rec: TruthRecorder, truth: FakeTerrainSource, seed: int) -> dict:
+    """Simulated TF-Luna over FOLLOW: how often it reads, and its error against the true clearance under the
+    drone centre (what it points at)."""
+    from flight.tfluna import SimTFLuna
+    tf = SimTFLuna(truth.terrain, seed=seed)
+    errs, n = [], 0
+    for r in m.log:
+        tp, _ = rec.lookup(r.t)
+        if r.state != "FOLLOW" or tp is None:
+            continue
+        n += 1
+        d = tf.read(tp)
+        if math.isfinite(d):
+            errs.append(tf.clearance(d) - (-tp[2] - truth.terrain.height(tp[0])))
+    e = np.array(errs)
+    return {"tfluna_valid_fraction": len(e) / n if n else 0.0,
+            "tfluna_err_rms_m": float(np.sqrt(np.mean(e ** 2))) if len(e) else math.nan,
+            "tfluna_err_max_m": float(np.abs(e).max()) if len(e) else math.nan}
 
 
 def main(argv=None):
@@ -98,6 +130,7 @@ def main(argv=None):
     ap.add_argument("--pixel-noise", type=float, default=0.3)
     ap.add_argument("--miss-rate", type=float, default=0.02)
     ap.add_argument("--end-x", type=float, default=None)
+    ap.add_argument("--tfluna", action="store_true", help="score a simulated TF-Luna (logged only, never control)")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
@@ -140,9 +173,8 @@ def main(argv=None):
         w = csv.writer(fh)
         w.writerow(["t", "state", "phase", "x", "y", "z", "clearance_m", "valid", "target_m", "vx", "vy", "vz",
                     "true_x", "true_y", "true_z", "truth_m", "terrain"])
-        by_t = {round(t, 4): tp for t, tp, _ in rec.rows}
         for r in m.log:
-            tp = by_t.get(round(r.t, 4))
+            tp, _ = rec.lookup(r.t)
             tx, ty, tz = (tp[0], tp[1], tp[2]) if tp else (math.nan,) * 3
             w.writerow([f"{r.t:.3f}", r.state, r.phase, f"{r.x:.4f}", f"{r.y:.4f}", f"{r.z:.4f}",
                         f"{r.clearance_m:.4f}", int(r.valid), f"{r.target_m:.3f}", f"{r.vx:.3f}", f"{r.vy:.3f}",
@@ -156,6 +188,8 @@ def main(argv=None):
     if not a.sim:
         extra["ekf_messages"] = [s for s in veh.statustexts if "EKF" in s or "failsafe" in s.lower()][:20]
     s = summarise(m, rec, truth, cfg, extra)
+    if a.tfluna:
+        s.update(tfluna_stats(m, rec, truth, a.seed))
     print(f"result={result} log={out}")
     if "min_true_clearance_m" in s:
         print(f"FOLLOW: min TRUE clearance {s['min_true_clearance_m']:.3f} m (floor {cfg['failsafe_floor_m']}), "

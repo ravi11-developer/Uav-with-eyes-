@@ -28,6 +28,8 @@ def main(argv=None):
     ap.add_argument("--course-end-x", type=float, default=6.2)
     ap.add_argument("--log-dir", default=str(Path.home() / "pushpak_logs"))
     ap.add_argument("--position", default=None, help="aruco | mocap (default: config/modes.yaml position_source)")
+    ap.add_argument("--tfluna", default=None,
+                    help="TF-Luna on a Pi UART, e.g. /dev/ttyAMA3,115200: LOGGED ONLY (never control)")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.mode)
@@ -39,6 +41,9 @@ def main(argv=None):
                                    log_dir=log_dir)
     if pos_src is not None:
         pos_src.start()                         # streams the position from boot: the EKF needs it before arming
+    if a.tfluna:
+        from .tfluna import TFLunaLogger
+        TFLunaLogger(a.tfluna, log_path=str(log_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_tfluna.csv")).start()
     while True:                                 # one mission per GUIDED engagement
         m = Mission(cfg, bridge, source, course_end_x=a.course_end_x, pilot_starts=True)
         result = m.run()

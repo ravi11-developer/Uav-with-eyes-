@@ -2,7 +2,7 @@
 
 File: `ardupilot/params_pushpak.parm` (ArduPilot `.parm` format, **ArduCopter 4.7.3**, the same version as the SITL image).
 Load it in QGC (*Vehicle Setup → Parameters → Tools → Load from file*) or Mission Planner (*Config → Full Parameter List → Load from file*).
-Load it **twice with a reboot in between**: `RNGFND1_*` and `FLOW_*` only appear after `RNGFND1_TYPE` / `FLOW_TYPE` are set and the board has rebooted.
+Load it **twice with a reboot in between**: `RNGFND1_*` and `VISO_*` only appear after `RNGFND1_TYPE` / `VISO_TYPE` are set and the board has rebooted.
 Check: `python -m tools.load_params ardupilot/params_pushpak.parm --url <url> --check-only`.
 
 ## Why ArduPilot (switched from PX4 v1.14 on 2026-11-28)
@@ -21,11 +21,11 @@ The Pixhawk 2.4.8 clones often have only 1 MB of usable flash. PX4 v1.14 needs t
 | Topic | Setting | Why |
 |---|---|---|
 | Height reference | `EK3_SRC1_POSZ 1` (baro), `EK3_RNG_USE_HGT -1` | Brief: vision is the primary *terrain* measurement; the height state stays on the baro so a vision glitch cannot yank the altitude estimate (in PX4 SITL, range-as-height made the height run away by ±1.5 m). |
-| Vision range | `RNGFND1_TYPE 10` (MAVLink), `RNGFND1_ORIENT 25` (down), 0.01–1.0 m | The Pi sends the vision clearance as `DISTANCE_SENSOR` at 20 Hz. ArduPilot uses it as height above ground for the flow scaling, and it is logged (`RFND`). |
+| Vision range | `RNGFND1_TYPE 10` (MAVLink), `RNGFND1_ORIENT 25` (down), 0.01–1.0 m | The Pi sends the vision (ArUco) clearance as `DISTANCE_SENSOR` at 20 Hz. ArduPilot only logs it (`RFND`); with no optical flow nothing in the EKF uses it. |
 | No autopilot terrain following | `SURFTRAK_MODE 0`, `WP_RFND_USE 0` | Only the Pi's controller flies by the clearance. With `WP_RFND_USE 1`, ArduCopter would measure the GUIDED take-off height with the vision range. |
-| Horizontal | `EK3_SRC1_VELXY 5` (flow), `EK3_SRC1_POSXY 0`, `GPS1_TYPE 0` | Indoor: position hold from the MTF-01 flow. |
+| Horizontal | `EK3_SRC1_POSXY 6` (external navigation), `EK3_SRC1_VELXY 0`, `VISO_TYPE 1`, `GPS1_TYPE 0`, `FLOW_TYPE 0` | Indoor, **no MTF-01 / no optical flow** (2026-12-01): the drone's x, y come from the ArUco markers (`flight/marker_position.py`, median over the visible markers, tape-measured X/Y map in `config/markers_course.yaml`) as `VISION_POSITION_ESTIMATE`. `VISO_DELAY_MS 50` = camera-to-message delay (measure on the Pi). No marker in view = no position: the EKF failsafe lands (`FS_EKF_ACTION 1`). Verified in ArduCopter SITL (`sitl/verify_nomocap.sh`). |
 | EKF origin | sent by the Pi (`SET_GPS_GLOBAL_ORIGIN`, `flight/bridge.py`) | Without GPS, ArduPilot has no local position and refuses GUIDED until an origin is set. |
-| MTF-01 | **on a Pi UART only** | ArduPilot's MAVLink range finder takes *every* `DISTANCE_SENSOR` it receives, so with the MTF-01 on the Pixhawk its ToF would mix with the vision range, which the brief forbids. `flight/mtf01.py` forwards only the flow (`OPTICAL_FLOW` rates, `FLOW_TYPE 5`) and logs the ToF as ground truth. |
+| TF-Luna | **on a Pi UART only, logged** | ArduPilot's MAVLink range finder takes *every* `DISTANCE_SENSOR` it receives, so a LiDAR on the Pixhawk could mix with the vision range, which the brief forbids. `flight/tfluna.py` reads it on UART3 and only logs it (0.2 m minimum range, ±6 cm: a rough cross-check in 20 cm mode). (The MTF-01 rows below are history: it is not available.) |
 | Companion loss | `GUID_TIMEOUT 0.5`; `FS_GCS_ENABLE 5` (Land) on `MAV_GCS_SYSID 245` (the Pi), `FS_GCS_TIMEOUT 2` | Pi crash or cable pull: setpoints stop, ArduCopter holds; if the Pi's heartbeat is gone for 2 s it lands. `FS_OPTIONS 16`: no action in pilot modes. |
 | Pilot takeover | mode switch to Loiter / Stabilize | GUIDED has **no stick override** (unlike PX4 `COM_RC_OVERRIDE`). The pilot takes over by flipping SwC. The mission then aborts and stops sending. **Practise this.** |
 | RC loss | `FS_THR_ENABLE 3` (Land) | No GPS, so no RTL. |

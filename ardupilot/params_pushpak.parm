@@ -1,27 +1,35 @@
 # Pushpak Vimaan - ArduCopter 4.7.3 parameters for the Pixhawk 2.4.8 (450 quad, 2212 1000KV, 10x4.5 props, 3S)
 # Format: ArduPilot .parm (NAME VALUE). Load in QGC: Vehicle Setup -> Parameters -> Tools -> Load from file,
 # or Mission Planner: Config -> Full Parameter List -> Load from file. SITL/check: tools/load_params.py
-# Load TWICE with a reboot in between: RNGFND1_* and FLOW_* sub-parameters only exist after RNGFND1_TYPE /
-# FLOW_TYPE are set and the board rebooted. Lines tagged CHECK-ON-HW: see ardupilot/PARAMS_NOTES.md.
+# Load TWICE with a reboot in between: RNGFND1_* and VISO_* sub-parameters only exist after RNGFND1_TYPE /
+# VISO_TYPE are set and the board rebooted. Lines tagged CHECK-ON-HW: see ardupilot/PARAMS_NOTES.md.
 # Parameter names are for ArduCopter 4.7 (4.7 renamed several, e.g. ANGLE_MAX -> ATC_ANGLE_MAX in degrees).
 #
 # --- Frame: quad X ---
 FRAME_CLASS 1
 FRAME_TYPE 1
 #
-# --- EKF3 sources: height = barometer, horizontal velocity = optical flow, yaw = compass. No GPS (indoor). ---
+# --- EKF3 sources: height = barometer, horizontal POSITION = ArUco markers (external navigation), yaw = compass.
+# No GPS, no optical flow (indoor; the MTF-01 is not available). flight/marker_position.py sends the drone's x, y
+# from the markers as VISION_POSITION_ESTIMATE over TELEM2 (VISO_TYPE 1 = MAVLink). ---
 AHRS_EKF_TYPE 3
-EK3_SRC1_POSXY 0
-EK3_SRC1_VELXY 5
+EK3_SRC1_POSXY 6
+EK3_SRC1_VELXY 0
 EK3_SRC1_POSZ 1
 EK3_SRC1_VELZ 0
 EK3_SRC1_YAW 1
 GPS1_TYPE 0
 ARMING_NEED_LOC 0
+VISO_TYPE 1
+# VISO_* sub-parameters appear after VISO_TYPE is set and the board rebooted (second load pass).
+# Camera frame -> message delay: measure on the Pi (capture to send) and set it here.          CHECK-ON-HW
+VISO_DELAY_MS 50
+VISO_POS_M_NSE 0.05
+VISO_YAW_M_NSE 0.1
 #
 # --- Range finder = vision clearance from the Pi (DISTANCE_SENSOR over TELEM2, RNGFND1_TYPE 10 = MAVLink). ---
-# Never a height source (EK3_RNG_USE_HGT -1), so a vision glitch cannot yank the altitude estimate. ArduPilot
-# uses it only as height above ground for the flow scaling. The MTF-01 ToF must NOT reach the Pixhawk (notes).
+# Never a height source (EK3_RNG_USE_HGT -1), so a vision glitch cannot yank the altitude estimate. ArduPilot only
+# logs it (RFND). The TF-Luna is on the Pi (logged there), NOT on the Pixhawk: it must never drive the height.
 RNGFND1_TYPE 10
 RNGFND1_ORIENT 25
 RNGFND1_MIN 0.01
@@ -38,19 +46,14 @@ EK3_RNG_M_NSE 0.1
 SURFTRAK_MODE 0
 WP_RFND_USE 0
 #
-# --- Optical flow: MicoAir MTF-01 on a Pi UART, forwarded by flight/mtf01.py as OPTICAL_FLOW (FLOW_TYPE 5) ---
-FLOW_TYPE 5
-FLOW_ORIENT_YAW 0
-FLOW_POS_X -0.05
-FLOW_POS_Y -0.036
-EK3_FLOW_DELAY 20
-EK3_FLOW_USE 1
+# --- Optical flow: none (no MTF-01). Horizontal position comes from the markers (VISO above). ---
+FLOW_TYPE 0
 #
 # --- MAVLink ports ---
-# TELEM2 = SERIAL2: Raspberry Pi 5 companion, MAVLink 2 at 921600
+# TELEM2 = SERIAL2: Raspberry Pi 4 companion, MAVLink 2 at 921600
 SERIAL2_PROTOCOL 2
 SERIAL2_BAUD 921
-# TELEM1 = SERIAL1: free for a telemetry radio to QGC (MAVLink 2, 57600). The MTF-01 is NOT connected here.
+# TELEM1 = SERIAL1: free for a telemetry radio to QGC (MAVLink 2, 57600).
 SERIAL1_PROTOCOL 2
 SERIAL1_BAUD 57
 #
