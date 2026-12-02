@@ -41,14 +41,28 @@ def object_points(size: float) -> np.ndarray:
     return np.array([[-s, s, 0], [s, s, 0], [s, -s, 0], [-s, -s, 0]], np.float64)
 
 
-def make_detector(dictionary: str = "DICT_4X4_50") -> cv2.aruco.ArucoDetector:
+class _LegacyDetector:
+    """OpenCV < 4.7 (e.g. Raspberry Pi OS Bookworm's python3-opencv 4.6): same detectMarkers() call."""
+
+    def __init__(self, d, p):
+        self.d, self.p = d, p
+
+    def detectMarkers(self, gray):
+        return cv2.aruco.detectMarkers(gray, self.d, parameters=self.p)
+
+
+def make_detector(dictionary: str = "DICT_4X4_50"):
     d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary))
-    p = cv2.aruco.DetectorParameters()
-    p.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX      # sub-pixel corners: better plane distance
-    return cv2.aruco.ArucoDetector(d, p)
+    if hasattr(cv2.aruco, "ArucoDetector"):
+        p = cv2.aruco.DetectorParameters()
+        p.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX      # sub-pixel corners: better plane distance
+        return cv2.aruco.ArucoDetector(d, p)
+    p = cv2.aruco.DetectorParameters_create()
+    p.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+    return _LegacyDetector(d, p)
 
 
-def detect(gray: np.ndarray, detector: cv2.aruco.ArucoDetector) -> list[tuple[int, np.ndarray]]:
+def detect(gray: np.ndarray, detector) -> list[tuple[int, np.ndarray]]:
     corners, ids, _ = detector.detectMarkers(gray)
     if ids is None:
         return []

@@ -1,0 +1,100 @@
+# Pushpak - line demo (line/line_nav.py): position, height and heading from the ArUco markers seen by the OV9281.
+# ArduCopter 4.7.3 on the Radiolink Pixhawk (fmuv3). Same as the parameter file verified on the board on 2026-12-02
+# except the vision values marked LINE below: the camera is slower and noisier.
+# No GPS, no optical flow, no compass, no range finder.
+# Load it TWICE with a reboot in between (VISO_* parameters only appear after VISO_TYPE is set and the board
+# rebooted):  python -m tools.load_params line/params_line.parm --url /dev/ttyACM0
+# BACK UP the board's parameters first (vansh/backup_params.py).
+#
+# IMPORTANT: the Pixhawk gets its position, height AND heading ONLY from line/line_nav.py. Without it running (and
+# markers in view) only Stabilize flies normally; AltHold / Loiter / Guided do not.
+#
+# --- Frame: quad X ---
+FRAME_CLASS 1
+FRAME_TYPE 1
+#
+# --- EKF3: position, height and heading from the markers (VISION_POSITION_ESTIMATE, VISO_TYPE 1) ---
+AHRS_EKF_TYPE 3
+EK3_SRC1_POSXY 6
+EK3_SRC1_VELXY 0
+EK3_SRC1_POSZ 6
+EK3_SRC1_VELZ 0
+EK3_SRC1_YAW 6
+GPS1_TYPE 0
+COMPASS_USE 0
+COMPASS_USE2 0
+COMPASS_USE3 0
+ARMING_NEED_LOC 0
+ARMING_MAGTHRESH 0
+VISO_TYPE 1
+# VISO_* sub-parameters appear after VISO_TYPE is set and the board rebooted (second load pass).
+# LINE: camera exposure + transfer + marker detection on the Pi 4: ~40-80 ms. line_nav.py prints the pose age
+# (ms) in flight; set this to about that value.                                                    CHECK-ON-HW
+VISO_DELAY_MS 60
+# LINE: marker position noise ~0.5-1 cm; heading noise ~0.5-1 deg
+VISO_POS_M_NSE 0.03
+VISO_YAW_M_NSE 0.05
+#
+# --- Nothing else on the drone ---
+RNGFND1_TYPE 0
+FLOW_TYPE 0
+#
+# --- MAVLink ports ---
+# TELEM1 = SERIAL1: Raspberry Pi (GPIO 14/15 = /dev/serial0), MAVLink 2 at 115200, no flow-control wires.
+SERIAL1_PROTOCOL 2
+SERIAL1_BAUD 115
+BRD_SER1_RTSCTS 0
+#
+# --- Companion control (GUIDED) ---
+# Setpoints older than 0.5 s -> ArduCopter stops and holds (Pi crash / Wi-Fi cut).
+GUID_TIMEOUT 0.5
+# GCS failsafe on the Pi's heartbeat (sysid 245): Land if it stops for 2 s while in GUIDED.
+# FS_OPTIONS 16: no failsafe action in pilot-controlled modes (Stabilize).
+MAV_GCS_SYSID 245
+FS_GCS_ENABLE 5
+FS_GCS_TIMEOUT 2
+FS_OPTIONS 16
+# EKF lost its position (no markers seen) -> Land.
+FS_EKF_ACTION 1
+#
+# --- RC: FlySky FS-i6X. SwA (ch5) = motor emergency stop; SwC (ch6) = Stabilize / Loiter / Guided ---
+RC5_OPTION 31
+FLTMODE_CH 6
+FLTMODE1 0
+FLTMODE2 0
+FLTMODE3 5
+FLTMODE4 5
+FLTMODE5 5
+FLTMODE6 4
+# RC lost -> Land (no GPS, so no RTL)
+FS_THR_ENABLE 3
+FS_THR_VALUE 975
+#
+# --- Battery (3S 3300 mAh): low 10.5 V, critical 10.2 V, both -> Land.   CHECK-ON-HW: calibrate the voltage first
+BATT_MONITOR 4
+BATT_CAPACITY 3300
+BATT_LOW_VOLT 10.5
+BATT_CRT_VOLT 10.2
+BATT_FS_LOW_ACT 1
+BATT_FS_CRT_ACT 1
+FENCE_ENABLE 0
+#
+# --- Gentle, slow limits (4.7 names: m/s and degrees). line/line_nav.py itself flies at <= 0.15 m/s. ---
+WP_SPD 0.3
+WP_SPD_UP 0.2
+WP_SPD_DN 0.2
+WP_ACC 0.5
+WP_ACC_Z 0.5
+PILOT_SPD_UP 0.5
+PILOT_SPD_DN 0.3
+PILOT_ACC_Z 1.0
+LAND_SPD_MS 0.3
+LOIT_SPEED_MS 0.3
+ATC_ANGLE_MAX 15
+DISARM_DELAY 10
+# MOT_THST_HOVER: not set here, the drone's own learned value (0.30 on 2026-12-02) is kept
+MOT_HOVER_LEARN 2
+#
+# --- Logging: also while disarmed, so every bench test is on the SD card ---
+LOG_BACKEND_TYPE 1
+LOG_DISARMED 1
