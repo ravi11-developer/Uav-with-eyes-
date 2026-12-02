@@ -358,6 +358,7 @@ class Flight:
         self.say(f"Armed. Taking off to {100 * height:.0f} cm (climb {100 * climb:.0f} cm) ...")
         px.b.takeoff(climb)
         phase, legs, k, t_leg, target = "takeoff", None, 0, 0.0, None
+        zh: list[tuple[float, float]] = []
         t_phase = last_tick = last_print = time.monotonic()
         completed = False
         try:
@@ -379,14 +380,19 @@ class Flight:
                     self.land(why)
                     break
                 if phase == "takeoff" and not stale:
-                    if q[2] >= z0 + 0.85 * climb:
+                    # Let ArduPilot's take-off finish and settle (taking over mid-climb overshoots, SITL)
+                    zh.append((now, q[2]))
+                    zh[:] = [(t, z) for t, z in zh if now - t <= 1.0]
+                    settled = (len(zh) >= 10 and now - zh[0][0] >= 0.9
+                               and max(abs(z - height) for _, z in zh) < 0.03)
+                    if settled:
                         start = q.copy()
                         start[2] = height
                         legs = make_legs(start)
                         phase, k, t_leg = "legs", 0, 0.0
                         self.say(f"At {100 * q[2]:.0f} cm. Path: " + " | ".join(f"{L.name} {L.T:.0f} s" for L in legs))
-                    elif now - t_phase > 20:
-                        self.land("take-off did not reach the height in 20 s")
+                    elif now - t_phase > 25:
+                        self.land("take-off did not settle at the height in 25 s")
                         break
                 if phase == "legs":
                     if not stale:                    # markers missing: the path pauses, the drone holds
@@ -468,6 +474,12 @@ def main(argv=None):
           f"{100 * max(m.x for m in mmap.values()):.0f} cm; flights must stay before x {100 * end_x:.0f} cm")
     print(f"Pixhawk: {url}")
     px = Pixhawk(url, a.sim)
+    if a.sim:
+        # SITL only: the boot-time gyro calibration often ends "Gyros inconsistent" and arming is refused.
+        # Recalibrate the gyros now (the simulated drone sits still); never done on the real drone.
+        from pymavlink import mavutil
+        px.b._command(mavutil.mavlink.MAV_CMD_PREFLIGHT_CALIBRATION, 1, 0, 0, 0, 0, 0, 0)
+        time.sleep(6.0)
 
     K = dist = None
     if a.sim:

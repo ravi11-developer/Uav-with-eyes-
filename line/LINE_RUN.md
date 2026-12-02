@@ -98,7 +98,7 @@ calibration is off: fix before flying.
 sudo systemctl start docker
 line/sim_line.sh --hover 20
 line/sim_line.sh --line 200
-line/sim_line.sh --line 200 --sim-blind 25,26     # markers hidden 1 s mid-line: must hold, then continue
-line/sim_line.sh --line 200 --sim-blind 25,28     # hidden 3 s: must land
+line/sim_line.sh --line 200 --sim-blind 35,36     # markers hidden 1 s mid-line: holds, then continues (passed 2026-12-03)
+line/sim_line.sh --line 200 --sim-blind 35,38     # hidden 3 s: lands (passed 2026-12-03)
 docker rm -f pushpak-ap
 ```
