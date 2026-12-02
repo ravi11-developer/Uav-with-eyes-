@@ -1,0 +1,2 @@
+# SITL only, loaded after vansh/params_mocap_nav.parm by vansh/sim_nav.sh: the simulated X quad hovers at 0.39.
+MOT_THST_HOVER 0.39
