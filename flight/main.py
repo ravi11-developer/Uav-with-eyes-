@@ -28,7 +28,7 @@ def main(argv=None):
     ap.add_argument("--mode", default=None)
     ap.add_argument("--course-end-x", type=float, default=6.2)
     ap.add_argument("--log-dir", default=str(Path.home() / "pushpak_logs"))
-    ap.add_argument("--clearance", default=None, choices=["fake", "vision", "aruco"],
+    ap.add_argument("--clearance", default=None, choices=["fake", "aruco"],
                     help="clearance source (default: config/modes.yaml clearance_source)")
     ap.add_argument("--camera", default=None, choices=["simulated", "real"],
                     help="camera source (default: config/modes.yaml camera_source)")

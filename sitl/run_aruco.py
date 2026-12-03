@@ -6,7 +6,7 @@
 
 Each control tick: vehicle TRUE pose -> sim/marker_camera (what the OV9281 would detect, with latency, pixel
 noise, misses, occlusion) -> clearance_sources/aruco (marker planes -> terrain map -> filter) -> mission.
---position gps: SITL GPS, the mission uses the true position (like sitl/run_sil.py).
+--position gps: SITL GPS, the mission uses the true position.
 --position aruco|mocap: GPS off (load ardupilot/params_sitl_extnav.parm), the companion sends the position as
 VISION_POSITION_ESTIMATE and the mission flies on the EKF estimate like the real drone; the truth is only used
 by the simulated camera and for scoring.

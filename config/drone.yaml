@@ -1,4 +1,4 @@
-# Physical geometry of the real drone (exact parts: CHAT_SUMMARY.md section 3). SI units.
+# Physical geometry of the real drone (parts list: docs/aruco_design.md §6.1). SI units.
 camera:
   model: Arducam B0266 (2x OV9281 1MP global shutter, M12 lens, no IR-cut)
   tilt_deg: 60.0                  # below horizontal
@@ -19,7 +19,7 @@ sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4
   mount_height_above_gear_bottom_m: 0.07
 ir_projector_nm: 850
 
-# ArUco setup (Debug/Indoor_Autonomy_ArUco.md): ONE Arducam B0224 OV9281 on the Raspberry Pi 4,
+# ArUco setup (docs/aruco_design.md): ONE Arducam B0224 OV9281 on the Raspberry Pi 4,
 # 45 deg down and turned 90 deg ("portrait": the 110 deg side looks along the course). The stereo `camera:` /
 # `stereo:` sections above stay for the stereo pipeline (clearance_source: vision).
 mono_camera:
@@ -39,8 +39,8 @@ mono_camera:
   exposure_us: 3000               # short fixed exposure: sharp markers while moving
 aruco:
   dictionary: DICT_4X4_50
-  marker_size_m: 0.080            # black square edge: MEASURE the print and put the measured value here
-  tile_size_m: 0.098              # printed tile incl. the white border, glued flat on the surface
+  marker_size_m: 0.076            # black square edge: MEASURED on the print (2026-12-03: 76 mm, printer at 95 %)
+  tile_size_m: 0.093              # printed tile incl. the white border (98 mm x 95 %), glued flat on the surface
   pitch_m: 0.10                   # one marker every 10 cm along the course centre line
   min_side_px: 15                 # smaller detections are ignored (pose too noisy)
   max_view_angle_deg: 75          # markers seen more obliquely than this are ignored

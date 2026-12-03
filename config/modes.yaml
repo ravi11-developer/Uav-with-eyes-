@@ -1,8 +1,8 @@
 # One switch between the two clearance modes. Same hardware, only these values change.
 mode: 20cm                 # 20cm | 10cm  (test order: 20 -> 15 -> 10)
-clearance_source: fake     # fake (SITL fake terrain) | vision (stereo pipeline) | aruco (ArUco markers, one camera)
+clearance_source: fake     # fake (SITL fake terrain) | aruco (ArUco markers, one camera)
 position_source: gps       # gps (SITL only) | aruco (marker positions) | mocap (motion capture): horizontal position for the EKF
-camera_source: simulated   # simulated (sim/stereo_renderer) | real (Arducam Camarray)
+camera_source: simulated   # simulated (sim/marker_camera) | real (OV9281 on the Pi)
 
 common:
   rate_hz: 20              # control + DISTANCE_SENSOR rate (>= 10 Hz)
@@ -32,7 +32,7 @@ modes:
     ransac_inlier_m: 0.008
     forward_speed_mps: 0.10
     gains: {kp: 2.0, ki: 1.0, kd: 0.25, kff: 0.0}  # kff unused: stop-climb-go
-  # Below 10 cm (tools/clearance_limit.py, reports/clearance_limit.md): with ArduCopter the practical limit is 8 cm;
+  # Below 10 cm (stereo-era sweep, now in git history): with ArduCopter the practical limit is 8 cm;
   # 6 cm only with an ideal sensor in SITL (failed with vision in the loop), 5 cm not safe. (PX4 era: 6 cm.)
   # Same values as 10 cm, floor at half the setpoint. The vz-bias observer (flight/controller.py) and the
   # settle hover (flight/mission.py) are what make these work.

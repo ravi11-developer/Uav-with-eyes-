@@ -1,8 +1,7 @@
 # Assembly guide (text version)
 
 Current hardware (2026-12-01): Raspberry Pi 4 Model B, **one OV9281** camera reading ArUco markers, no optical flow, no IR projector,
-optional TF-Luna (logged only). See `Debug/Indoor_Autonomy_ArUco.md` §6.1. The visual HTML guide (`docs/assembly/`) still
-shows the earlier stereo build (Pi 5 + CamArray HAT); follow this text where they differ.
+optional TF-Luna (logged only). See `docs/aruco_design.md` §6.1.
 **The props stay on the motors: do every bench step with the flight battery unplugged** (`docs/checklists.md`).
 Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter, zip ties, double-sided foam tape, Loctite (blue).
 
@@ -35,7 +34,7 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
    **15-pin ↔ 22-pin** cable (no CamArray HAT). `rpicam-still --list-cameras` must list the ov9281.
 4. Camera mount: a **3D-printed 45° wedge with the board turned 90° (portrait)** at the front, so the camera looks
    **45° below horizontal** with its wide 75° side along the course, about **12 cm above the gear bottom** and **10 cm ahead** of the centre
-   (`Debug/Indoor_Autonomy_ArUco.md` §4). Rigid: vibration blurs the markers. Check in the first image that no leg or prop guard is in view.
+   (`docs/aruco_design.md` §4). Rigid: vibration blurs the markers. Check in the first image that no leg or prop guard is in view.
 5. **Focus** the M12 lens at **~30 cm** on a printed marker, then lock it (thread-lock dot or tape) and mark the position.
 6. Pi GPIO14/15/GND → Pixhawk TELEM2 (`docs/wiring.md`).
 
@@ -49,5 +48,5 @@ Tools: hex keys (M3/M4), soldering iron + 60/40 solder, heat-shrink, multimeter,
 ## 7. Software bring-up order
 1. QGC: flash ArduCopter 4.7.3 (`fmuv3`, or `Pixhawk1-1M` on a 1 MB board) → frame *Quad X* → sensor calibration (accel, compass, level) → radio calibration → `ardupilot/params_pushpak.parm` → reboot → load it again → reboot.
 2. ESC calibration, motor test (spin directions; swap two wires to fix). **Props are on: these spin the motors, so treat them as a live flight** (drone held down or tethered, everyone clear, kill switch in hand).
-3. Pi: `rpicam-still` (one view), `python -m pytest`, ChArUco camera calibration (`Debug/Indoor_Autonomy_ArUco.md` §5.2, §7 step 3), then `sudo systemctl enable --now pushpak.service`.
+3. Pi: `rpicam-still` (one view), `python -m pytest`, ChArUco camera calibration (`docs/aruco_design.md` §5.2, §7 step 3), then `sudo systemctl enable --now pushpak.service`.
 4. Battery in only for the tethered hover test (`docs/test_plan.md` T3).

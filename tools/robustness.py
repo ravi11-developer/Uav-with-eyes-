@@ -3,8 +3,7 @@
     python -m tools.robustness --out reports/robustness.md      (~5 min; --quick for a smoke run)
 
 Fake-source closed loop (Python vehicle model, full course, 5 seeds each) over:
-latency, measurement noise, autopilot vz-bias size, control/vision rate. Plus vision-in-the-loop
-runs with roll/pitch wobble (exercises levelling with the drone's attitude).
+latency, measurement noise, autopilot vz-bias size, control/vision rate.
 Metric: worst min TRUE clearance over the seeds vs the failsafe floor, and completion.
 """
 from __future__ import annotations
@@ -31,20 +30,6 @@ def fake_run(mode, seed, latency=0.05, noise=0.003, bias=0.04, rate=None, terrai
     r = m.run()
     tr = [-x.z - src.terrain.max_under(x.x, src.half) for x in m.log if x.state == "FOLLOW"]
     return r, min(tr), m.log[-1].t
-
-
-def vision_run(mode, seed, wobble_deg, terrain="course"):
-    from clearance_sources.vision import VisionSource
-    cfg = load_config(mode)
-    v = SimVehicle(dt=1 / cfg["rate_hz"], seed=seed, attitude_wobble_deg=wobble_deg)
-    vs = VisionSource(cfg, terrain=terrain, clock=v.time, seed=seed)
-    truth = FakeTerrainSource(cfg, terrain=terrain, clock=v.time)
-    m = Mission(cfg, v, vs)
-    r = m.run()
-    f = [x for x in m.log if x.state == "FOLLOW"]
-    tr = np.array([truth.truth((x.x, 0, x.z)) for x in f])
-    est = np.array([x.clearance_m for x in f])
-    return r, float(tr.min()), float(np.nanmax(est - tr))
 
 
 def sweep(mode, name, values, seeds, **fixed):
@@ -80,14 +65,6 @@ def main(argv=None):
                 flag = "✅" if mn > floor else "❌"
                 md.append(f"| {val} | {done}/{len(seeds)} | {mn * 100:.1f} cm | {flag} {(mn - floor) * 100:+.1f} cm | {t:.0f} s |")
             print(mode, name, "done", flush=True)
-    md.append("\n## Vision in the loop with roll/pitch wobble\n\nRenderer at the true attitude, VisionSource levels "
-              "with the attitude it is given (tests the roll/pitch convention end to end).\n\n"
-              "| mode | wobble σ | result | worst min | vision max optimistic |\n|---|---|---|---|---|")
-    for mode in ["10cm"]:
-        for w in ([0.0, 3.0] if a.quick else [0.0, 2.0, 4.0]):
-            r, mn, opt = vision_run(mode, 1, w)
-            md.append(f"| {mode} | {w}° | {r} | {mn * 100:.1f} cm | {opt * 100:+.2f} cm |")
-            print("vision wobble", w, r, mn, opt, flush=True)
     md.append(f"\n_Run time {time.time() - t0:.0f} s._\n")
     Path(a.out).write_text("\n".join(md))
     print(f"wrote {a.out}")

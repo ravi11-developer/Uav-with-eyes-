@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A7: one-time setup of the Raspberry Pi 4 Model B (Raspberry Pi OS Bookworm 64-bit) for Pushpak Vimaan,
-# ArUco setup (Debug/Indoor_Autonomy_ArUco.md):
+# ArUco setup (docs/aruco_design.md):
 #   - ONE Arducam B0224 OV9281 (110 deg (H) M12 lens) on the Pi 4 CSI port (15-pin ribbon cable),
 #     kernel driver: dtoverlay=ov9281,arducam (Arducam's OV9281 page)
 #   - UART0 (GPIO14/15, pins 8/10) to the Pixhawk TELEM2 (ArduCopter SERIAL2) at 921600 baud; Bluetooth moved off

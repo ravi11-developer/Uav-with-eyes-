@@ -4,7 +4,7 @@
 # No GPS, no optical flow, no compass, no range finder.
 # Load it TWICE with a reboot in between (VISO_* parameters only appear after VISO_TYPE is set and the board
 # rebooted):  python -m tools.load_params line/params_line.parm --url /dev/ttyACM0
-# BACK UP the board's parameters first (vansh/backup_params.py).
+# BACK UP the board's parameters first (tools/backup_params.py).
 #
 # IMPORTANT: the Pixhawk gets its position, height AND heading ONLY from line/line_nav.py. Without it running (and
 # markers in view) only Stabilize flies normally; AltHold / Loiter / Guided do not.

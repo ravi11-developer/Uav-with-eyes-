@@ -1,6 +1,6 @@
 # Wiring sheet: Pushpak Vimaan
 
-Every connection on the drone. Current hardware (2026-12-01, `Debug/Indoor_Autonomy_ArUco.md` §6.1): **Raspberry Pi 4 Model B**,
+Every connection on the drone. Current hardware (2026-12-01, `docs/aruco_design.md` §6.1): **Raspberry Pi 4 Model B**,
 **one OV9281** board of the Arducam B0266 kit (no CamArray HAT), **no MTF-01**, **no IR projector**, optional **TF-Luna** (logged only). Pin numbers count from the
 connector's pin 1 (red/marked wire). **⚠ CHECK** = confirm on the real part before powering it.
 
@@ -52,7 +52,7 @@ DF13 6-pin TELEM pinout: **1 VCC 5 V, 2 TX (out), 3 RX (in), 4 CTS, 5 RTS, 6 GND
 ## 5. Companion computer and camera
 | From | To | Cable | Notes |
 |---|---|---|---|
-| **One OV9281 board** (Arducam B0266 kit) | **Pi 4 CSI camera connector** | the kit's **15-pin ↔ 22-pin** FPC, 300 mm (22-pin end on the camera board) | No CamArray HAT. Contacts face the connector's contacts on both ends; lock both latches. Overlay `dtoverlay=ov9281,arducam` (`pi/setup_pi.sh`); check with `rpicam-still --list-cameras`. ⚠ CHECK first that a kit board works alone on the Pi 4 (`Debug/Indoor_Autonomy_ArUco.md` §6.1). |
+| **One OV9281 board** (Arducam B0266 kit) | **Pi 4 CSI camera connector** | the kit's **15-pin ↔ 22-pin** FPC, 300 mm (22-pin end on the camera board) | No CamArray HAT. Contacts face the connector's contacts on both ends; lock both latches. Overlay `dtoverlay=ov9281,arducam` (`pi/setup_pi.sh`); check with `rpicam-still --list-cameras`. ⚠ CHECK first that a kit board works alone on the Pi 4 (`docs/aruco_design.md` §6.1). |
 | Camera mount | front of the frame | | **45° down, board turned 90° (portrait)**, ~12 cm above the gear bottom, 10 cm ahead of centre (`config/drone.yaml` `mono_camera`). |
 | Pi 4 GPIO 14/15 (pins 8/10) | Pixhawk TELEM2 | §3 | `/dev/serial0` (= `ttyAMA0`, Bluetooth disabled), 921600 |
 | Pi 4 cooler / fan | Pi 4 | | Fit before the first boot. |

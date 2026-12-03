@@ -1,7 +1,7 @@
 # Test plan (hardware)
 
 Current setup: one OV9281 reading ArUco markers on a Pi 4; the markers give both the clearance and the horizontal position
-(no optical flow). The short step-by-step version with the setup steps is `Debug/Indoor_Autonomy_ArUco.md` §7.
+(no optical flow). The short step-by-step version with the setup steps is `docs/aruco_design.md` §7.
 **Props stay on: every bench and hand-carry test is done with the flight battery unplugged.**
 
 Order: **bench → hand carry (battery unplugged) → tethered hover → 20 cm → 15 cm → 10 cm**, each over flat ground first, then boxes, then the ramp.
@@ -9,7 +9,7 @@ Advance only when the current step passes. Every flight uses the checklists (`do
 a Pi CSV + an ArduCopter `.bin` DataFlash log, analysed with `tools/analyze_logs.py`. Ground truth: phone on a tripod, side view against a
 wall tape measure, and the tape-measured marker map (+ the optional TF-Luna log in 20 cm mode).
 
-The pass numbers come from the simulation (ArduCopter SITL, ArUco clearance + marker position in the loop, `reports/nomocap/`, `reports/method_comparison.md`) with margin for real-world noise.
+The pass numbers come from the simulation (ArduCopter SITL, ArUco clearance + marker position in the loop, `reports/nomocap/`, `docs/method_comparison.md`) with margin for real-world noise.
 
 | # | Test | Setup | Pass criteria |
 |---|---|---|---|
@@ -24,7 +24,7 @@ The pass numbers come from the simulation (ArduCopter SITL, ArUco clearance + ma
 | T8 | **15 cm, repeat T5–T7** | `mode: 15cm` (stop-climb-go) | Floor 7.5 cm never crossed, stops before every up-step. |
 | T9 | **10 cm, flat** | `mode: 10cm` | RMSE ≤ 1.5 cm, min ≥ 5 cm. |
 | T10 | **10 cm, boxes + ramp** | full course | **No floor (5 cm) crossing**, stops before every up-step, completes the course. Record the full run on video. |
-| T12 | **Below 10 cm: 8 cm only** (only after T10 passes) | `mode: 8cm`; flat → boxes → full course. 6/5 cm failed in ArduCopter SITL with the stereo pipeline in the loop (not re-run with ArUco) (`reports/clearance_limit.md`): do not try them on hardware without a SITL pass first | Measure first from the T9/T10 logs: Pi end-to-end latency **≤ 0.1 s** and ArduCopter vz tracking error σ **≤ 8 cm/s** (`reports/clearance_limit.md` "harsh" case). NAV_TAKEOFF to 15 cm, then the drone descends to 8 cm. No touch, min ≥ half the setpoint, `bias_up` in the log settles within ±2 cm/s. Stop at 8 cm. |
+| T12 | **Below 10 cm: 8 cm only** (only after T10 passes) | `mode: 8cm`; flat → boxes → full course. 6/5 cm failed in ArduCopter SITL with the stereo pipeline in the loop (not re-run with ArUco; that report is in git history): do not try them on hardware without a SITL pass first | Measure first from the T9/T10 logs: Pi end-to-end latency **≤ 0.1 s** and ArduCopter vz tracking error σ **≤ 8 cm/s** (`reports/clearance_limit.md` "harsh" case). NAV_TAKEOFF to 15 cm, then the drone descends to 8 cm. No touch, min ≥ half the setpoint, `bias_up` in the log settles within ±2 cm/s. Stop at 8 cm. |
 | T11 | **Failure tests** (20 cm mode, over flat floor) | | (a) Cover the camera → hover within 0.5 s, land after 2 s (with no markers there is no position either: the EKF failsafe may land first, `FS_EKF_ACTION 1`). (b) Kill the Pi service → ArduCopter stops and holds within 0.5 s (`GUID_TIMEOUT`), then lands after 2 s without the Pi's heartbeat (`FS_GCS_ENABLE 5`). (c) Switch off the TX → ArduCopter lands (`FS_THR_ENABLE 3`). (d) During the mission's own LAND, flip SwC to Loiter → the Pi stops commanding (event "pilot left LAND"), pilot keeps control. (e) Start with the lens covered → no position, so GUIDED should be refused; if armed anyway, the drone lifts at most to the take-off height (≤ 0.4 m), hovers, lands after 20 s. |
 
 ## Data to record for the report

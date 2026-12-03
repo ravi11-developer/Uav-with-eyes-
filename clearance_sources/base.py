@@ -68,14 +68,11 @@ def load_config(mode: str | None = None, config_dir: Path = CONFIG_DIR) -> dict:
 
 
 def make_source(cfg: dict, **kwargs) -> ClearanceSource:
-    """Build the clearance source named by cfg['clearance_source'] (fake | vision | aruco)."""
+    """Build the clearance source named by cfg['clearance_source'] (fake | aruco)."""
     kind = cfg["clearance_source"]
     if kind == "fake":
         from .fake_terrain import FakeTerrainSource
         return FakeTerrainSource(cfg, **kwargs)
-    if kind == "vision":
-        from .vision import VisionSource
-        return VisionSource(cfg, **kwargs)
     if kind == "aruco":
         from .aruco import ArucoSource
         return ArucoSource(cfg, **kwargs)

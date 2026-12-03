@@ -54,7 +54,7 @@ def test_ramp_slope():
 
 
 def test_lookahead_matches_geometry():
-    # CHAT_SUMMARY: view reaches ~32 cm (10 cm mode) and ~47 cm (20 cm mode) ahead of the camera.
+    # Design note: view reaches ~32 cm (10 cm mode) and ~47 cm (20 cm mode) ahead of the camera.
     assert lookahead_m(load_config("10cm")) - 0.10 == pytest.approx(0.32, abs=0.02)
     assert lookahead_m(load_config("20cm")) - 0.10 == pytest.approx(0.47, abs=0.02)
 

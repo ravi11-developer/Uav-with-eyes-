@@ -2,7 +2,7 @@
 # Format: ArduPilot .parm (NAME VALUE). Load in QGC: Vehicle Setup -> Parameters -> Tools -> Load from file,
 # or Mission Planner: Config -> Full Parameter List -> Load from file. SITL/check: tools/load_params.py
 # Load TWICE with a reboot in between: RNGFND1_* and VISO_* sub-parameters only exist after RNGFND1_TYPE /
-# VISO_TYPE are set and the board rebooted. Lines tagged CHECK-ON-HW: see ardupilot/PARAMS_NOTES.md.
+# VISO_TYPE are set and the board rebooted. Lines tagged CHECK-ON-HW: see docs/ardupilot_params.md.
 # Parameter names are for ArduCopter 4.7 (4.7 renamed several, e.g. ANGLE_MAX -> ATC_ANGLE_MAX in degrees).
 #
 # --- Frame: quad X ---

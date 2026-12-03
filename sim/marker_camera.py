@@ -1,7 +1,7 @@
 """Simulated ArUco camera: what the single OV9281 would detect from the drone's TRUE pose.
 
 - layout_markers(): places the printed tiles on a fake-terrain course the way a person would glue them: on
-  every flat or sloped surface, evenly, one every pitch_m, never across an edge (Debug/Indoor_Autonomy_ArUco.md).
+  every flat or sloped surface, evenly, one every pitch_m, never across an edge (docs/aruco_design.md).
 - SimMarkerCamera.read(): projects every marker's 4 corners into the working image (mono geometry from
   config/drone.yaml), keeps markers that are fully in view, not hidden by a box face, facing the camera, not
   too oblique, and large enough; adds pixel noise and random misses; returns them after the camera latency.

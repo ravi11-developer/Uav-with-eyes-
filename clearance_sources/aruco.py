@@ -5,7 +5,7 @@
       -> perception.terrain.TerrainMap (registered 1-D height map: clearance under the footprint, step ahead, slope)
       -> perception.filter.HeightFilter (Kalman, outliers, valid flag) -> ClearanceEstimate
 
-Same back end as the stereo VisionSource: only the front end changes (stereo depth -> marker planes). The heights
+Front end: marker planes from one camera. The heights
 of the surfaces are MEASURED by the camera; no hand-measured height map is used (brief: vision-based terrain
 estimation). The same detections feed the position source of the no-mocap setup through `listeners`.
 

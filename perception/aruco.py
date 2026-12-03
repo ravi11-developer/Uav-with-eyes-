@@ -2,7 +2,7 @@
 
     image -> detect() -> [(id, corners 4x2)] -> marker_poses() -> [MarkerPose] (marker plane in the camera frame)
 
-Marker frame (same as the printed sheets, Debug/aruco/make_markers.py): origin at the centre of the black
+Marker frame (same as the printed sheets, markers/make_markers.py): origin at the centre of the black
 square, x to the right of the printed marker, y towards its top edge (the arrow, pointed along the course),
 z out of the paper. Corner order = OpenCV's: top-left, top-right, bottom-right, bottom-left.
 
