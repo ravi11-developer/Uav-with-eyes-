@@ -101,6 +101,11 @@ class MavlinkBridge:
         self._armed = False
         self._custom_mode = 0
         self._landed_state = 0            # EXTENDED_SYS_STATE.landed_state (0 unknown, 1 on ground, 2 in air)
+        # Flight-log substitutes (the Pixhawk's SD card can fail): motor PWM 1-4, vibration (m/s^2) + accel clipping
+        # count, battery voltage. None until the first message.
+        self._motors = None
+        self._vibe = None
+        self._batt_v = None
         self._origin = None              # local NED at arming: course origin, gear on the ground
         self._yaw0 = 0.0                 # heading at arming (EKF estimate): rotates velocity commands
         self._yaw0_pos = 0.0             # heading used to rotate positions (true heading in SITL)
@@ -138,7 +143,10 @@ class MavlinkBridge:
     def _request_streams(self):
         streams = [(mavutil.mavlink.MAVLINK_MSG_ID_ATTITUDE, 50),
                    (mavutil.mavlink.MAVLINK_MSG_ID_LOCAL_POSITION_NED, 50),
-                   (mavutil.mavlink.MAVLINK_MSG_ID_EXTENDED_SYS_STATE, 10)]
+                   (mavutil.mavlink.MAVLINK_MSG_ID_EXTENDED_SYS_STATE, 10),
+                   (mavutil.mavlink.MAVLINK_MSG_ID_SERVO_OUTPUT_RAW, 20),
+                   (mavutil.mavlink.MAVLINK_MSG_ID_VIBRATION, 10),
+                   (mavutil.mavlink.MAVLINK_MSG_ID_SYS_STATUS, 2)]
         if self.ground_truth:
             streams.append((mavutil.mavlink.MAVLINK_MSG_ID_SIM_STATE, 50))
         for msg_id, hz in streams:
@@ -168,6 +176,13 @@ class MavlinkBridge:
             self._custom_mode = msg.custom_mode
         elif typ == "EXTENDED_SYS_STATE":
             self._landed_state = msg.landed_state
+        elif typ == "SERVO_OUTPUT_RAW" and msg.port == 0:
+            self._motors = (msg.servo1_raw, msg.servo2_raw, msg.servo3_raw, msg.servo4_raw)
+        elif typ == "VIBRATION":
+            self._vibe = (msg.vibration_x, msg.vibration_y, msg.vibration_z,
+                          msg.clipping_0 + msg.clipping_1 + msg.clipping_2)
+        elif typ == "SYS_STATUS" and msg.voltage_battery != 65535:
+            self._batt_v = msg.voltage_battery / 1000.0
         elif typ == "SIM_STATE":
             self._fuse_truth(msg, time.monotonic())
             self._truth_yaw = msg.yaw
@@ -193,7 +208,8 @@ class MavlinkBridge:
     def _reader(self):
         while self._running:
             msg = self.m.recv_match(type=["ATTITUDE", "LOCAL_POSITION_NED", "HEARTBEAT", "STATUSTEXT",
-                                          "SIM_STATE", "EXTENDED_SYS_STATE"],
+                                          "SIM_STATE", "EXTENDED_SYS_STATE", "SERVO_OUTPUT_RAW", "VIBRATION",
+                                          "SYS_STATUS"],
                                     blocking=True, timeout=0.5)
             if msg is None:
                 continue
@@ -220,6 +236,11 @@ class MavlinkBridge:
     def attitude_rpy(self):
         with self._lock:
             return self._att
+
+    def telemetry(self):
+        """(motor PWM 1-4, (vibe x, y, z, clip count), battery V) for the flight log; each None if not received."""
+        with self._lock:
+            return self._motors, self._vibe, self._batt_v
 
     def _current(self):
         """Raw position used for control (call with the lock held): EKF local NED, or simulator truth

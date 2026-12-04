@@ -65,11 +65,16 @@ LAND_AFTER_S = 1.5        # no marker for this long: land
 EKF_DIFF_M = 0.25         # EKF and markers disagree by more than this for EKF_DIFF_FOR_S: land
 EKF_DIFF_FOR_S = 0.5      #   (was 0.15 m at once: one bad frame landed the 12-04 12:04 / 12:17 / 12:35 flights;
                           #   a short disagreement now gets the chance to close again)
-OFF_TARGET_M = 0.25       # this far from the setpoint: land
+OFF_TARGET_M = 0.25       # this far from the setpoint (sideways / along / BELOW it): land. Above it is the
+                          #   too-high check's job (ABOVE_PLAN_M for HIGH_FOR_S): the 12-04 18:28 / 18:54 / 18:56
+                          #   flights bobbed 37-57 cm around a 40 cm setpoint and one +21 cm frame landed them here
 OFF_LINE_M = 0.25         # this far left/right of the line: land
 END_MARGIN_M = 0.5        # the camera looks ahead: keep the drone this far before the last marker (--end-margin)
 END_BUFFER_M = 0.05       # --line end stops this far before the limit: a small overshoot must not trigger a landing
-ABOVE_PLAN_M = 0.20       # this far above the planned height (surface + clearance): land
+ABOVE_PLAN_M = 0.25       # this far above the planned height (surface + clearance), or above --max-height,
+HIGH_FOR_S = 0.5          #   for HIGH_FOR_S: land (was 0.20 m / 0.3 s until 12-04 evening: the height bounce of
+                          #   +-10-17 cm, EKF agreeing, kept tripping it). Was one frame: 2-4-marker frames read 5-12 cm high and
+                          #   landed the 12-04 17:21 / 17:51 / 18:02 flights (the EKF was +10 cm, not +20).
 MIN_CLEAR_M = 0.04        # gear closer than this to the surface under the footprint for LOW_FOR_S during the path:
 LOW_FOR_S = 0.3           #   land (vision height jitters +-3-4 cm frame to frame: needs to last 0.3 s)
 
@@ -293,6 +298,7 @@ class Flight:
         self.profile, self.terrain, self.foot = profile, terrain, foot
         self.min_clear = min(MIN_CLEAR_M, 0.4 * profile.clearance)
         self.low_since: float | None = None
+        self.high_since: float | None = None             # too high (above plan / max height) since then
         self.diff_since: float | None = None             # EKF and markers apart by > EKF_DIFF_M since then
         self.rows: list = []
         self.log_path = log_path
@@ -311,8 +317,14 @@ class Flight:
         p = None if cur is None else cur[1].p
         yaw = "" if cur is None else f"{math.degrees(cur[1].yaw):.2f}"
         ground = "" if p is None else f"{100 * self.terrain.under(p[0], 0.03):.2f}"
+        roll, pitch, _ = self.px.attitude()
+        motors, vibe, batt = self.px.b.telemetry()
         self.rows.append([f"{time.monotonic() - self.t0:.3f}", phase, self.px.mode_name(), int(self.px.armed()),
-                          n, age, *c3(p), yaw, *c3(e), *c3(target), ground])
+                          n, age, *c3(p), yaw, *c3(e), *c3(target), ground,
+                          f"{math.degrees(roll):.2f}", f"{math.degrees(pitch):.2f}",
+                          *(motors or [""] * 4), *(["", "", "", ""] if vibe is None else
+                                                   [f"{v:.1f}" for v in vibe[:3]] + [vibe[3]]),
+                          "" if batt is None else f"{batt:.2f}"])
 
     def save(self):
         if not self.log_path or not self.rows:
@@ -322,7 +334,8 @@ class Flight:
             w = csv.writer(f)
             w.writerow(["t_s", "phase", "mode", "armed", "markers", "pose_age_ms", "x_cm", "y_cm", "z_cm",
                         "yaw_deg", "ekf_x_cm", "ekf_y_cm", "ekf_z_cm", "target_x_cm", "target_y_cm", "target_z_cm",
-                        "ground_cm"])
+                        "ground_cm", "imu_roll_deg", "imu_pitch_deg", "m1_pwm", "m2_pwm", "m3_pwm", "m4_pwm",
+                        "vibe_x", "vibe_y", "vibe_z", "clip", "batt_v"])
             w.writerows(self.rows)
         jumps = getattr(self.feed, "jumps_rejected", 0)
         with open(self.log_path.with_suffix(".events.txt"), "w") as f:
@@ -344,10 +357,17 @@ class Flight:
             self.diff_since = None
         if abs(p[1]) > OFF_LINE_M:
             return f"more than {100 * OFF_LINE_M:.0f} cm off the line"
+        too_high = None
         if p[2] > self.max_height:
-            return f"higher than {100 * self.max_height:.0f} cm"
-        if p[2] - self.profile(p[0]) > ABOVE_PLAN_M:
-            return f"more than {100 * ABOVE_PLAN_M:.0f} cm above the planned height"
+            too_high = f"higher than {100 * self.max_height:.0f} cm"
+        elif p[2] - self.profile(p[0]) > ABOVE_PLAN_M:
+            too_high = f"more than {100 * ABOVE_PLAN_M:.0f} cm above the planned height"
+        if too_high:
+            self.high_since = self.high_since or time.monotonic()
+            if time.monotonic() - self.high_since >= HIGH_FOR_S:
+                return f"{too_high} for {HIGH_FOR_S} s"
+        else:
+            self.high_since = None
         if target is not None:                        # on the path (not take-off / landing): too close below?
             if p[2] - self.terrain.under(p[0], self.foot) < self.min_clear:
                 self.low_since = self.low_since or time.monotonic()
@@ -358,7 +378,7 @@ class Flight:
                 self.low_since = None
         if p[0] > self.end_x:
             return "near the end of the markers"
-        if target is not None and np.linalg.norm(p - target) > OFF_TARGET_M:
+        if target is not None and np.linalg.norm(np.minimum(p - target, [np.inf, np.inf, 0.0])) > OFF_TARGET_M:
             return f"more than {100 * OFF_TARGET_M:.0f} cm from the setpoint"
         return None
 

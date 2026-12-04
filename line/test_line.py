@@ -24,7 +24,7 @@ from marker_pose import MAP_PATH, PoseSolver, load_map, roll_pitch_of, yaw_of  #
 def setup():
     cfg = load_config()
     mmap = load_map(MAP_PATH)
-    tiles = [MarkerTile(m.id, m.x, m.y, m.z, 0.0) for m in mmap.values()]
+    tiles = [MarkerTile(m.id, m.x, m.y, m.z, m.slope) for m in mmap.values()]
     sim = SimMarkerCamera(cfg, "flat", markers=tiles, latency_s=0.0, pixel_noise_px=0.0, miss_rate=0.0)
     return cfg, mmap, sim
 
@@ -173,7 +173,7 @@ def test_pose_over_terrain(setup):
     """Markers on surfaces of different heights (map z): the drone's height above the FLOOR is still right."""
     cfg, _, _ = setup
     mmap = load_map(TERRAIN_MAP)
-    tiles = [MarkerTile(m.id, m.x, m.y, m.z, 0.0) for m in mmap.values()]
+    tiles = [MarkerTile(m.id, m.x, m.y, m.z, m.slope) for m in mmap.values()]
     sim = SimMarkerCamera(cfg, "flat", markers=tiles, latency_s=0.0, pixel_noise_px=0.0, miss_rate=0.0)
     cam, ar = cfg["drone"]["mono_camera"], cfg["drone"]["aruco"]
     solver = PoseSolver(cam, mmap)
@@ -217,7 +217,7 @@ def test_ekf_disagreement_must_last_before_landing(monkeypatch):
     f.feed = NS(current=lambda: (0.03, NS(p=p)))
     f.px = NS(ekf=lambda: (0.02, ekf[0]))
     f.max_height, f.end_x, f.profile = 2.0, 5.0, (lambda x: 0.40)
-    f.low_since = f.diff_since = None
+    f.low_since = f.diff_since = f.high_since = None
     assert f.danger(None) is None                                    # agree
     ekf[0] = p + [0.0, 0.0, EKF_DIFF_M + 0.05]                       # one bad jump
     assert f.danger(None) is None                                    # just started: no landing
@@ -229,3 +229,125 @@ def test_ekf_disagreement_must_last_before_landing(monkeypatch):
     assert f.danger(None) is None
     now[0] += EKF_DIFF_FOR_S + 0.01                                  # stays apart: land
     assert "disagree" in f.danger(None)
+
+
+def test_too_high_must_last_before_landing(monkeypatch):
+    """One noisy frame above the plan (2026-12-04 18:02: 62 cm from 2 markers, plan 41, EKF 51) must not land;
+    staying above the plan or the ceiling for HIGH_FOR_S must."""
+    from types import SimpleNamespace as NS
+
+    import line_nav
+    from line_nav import ABOVE_PLAN_M, HIGH_FOR_S, Flight
+    now = [100.0]
+    monkeypatch.setattr(line_nav.time, "monotonic", lambda: now[0])
+    pose = [np.array([1.8, 0.0, 0.51])]
+    f = Flight.__new__(Flight)
+    f.feed = NS(current=lambda: (0.03, NS(p=pose[0])))
+    f.px = NS(ekf=lambda: None)
+    f.max_height, f.end_x, f.profile = 0.70, 5.0, (lambda x: 0.41)
+    f.low_since = f.diff_since = f.high_since = None
+    assert f.danger(None) is None                                    # 10 cm high: fine
+    pose[0] = np.array([1.8, 0.0, 0.41 + ABOVE_PLAN_M + 0.01])       # one spike
+    assert f.danger(None) is None
+    now[0] += 0.05
+    pose[0] = np.array([1.8, 0.0, 0.51])                             # next frame normal: timer resets
+    assert f.danger(None) is None and f.high_since is None
+    pose[0] = np.array([1.8, 0.0, 0.41 + ABOVE_PLAN_M + 0.01])       # stays high: land
+    assert f.danger(None) is None
+    now[0] += HIGH_FOR_S + 0.01
+    assert "above the planned height" in f.danger(None)
+    f.high_since = None
+    pose[0] = np.array([1.8, 0.0, 0.75])                             # above the ceiling: same rule
+    assert f.danger(None) is None
+    now[0] += HIGH_FOR_S + 0.01
+    assert "higher than 70 cm" in f.danger(None)
+
+
+RAMP_TERRAIN = """terrain:
+  - [0.50, 1.00, 0.00, 0.15]    # ramp up, 17 deg
+  - [1.00, 1.40, 0.15]          # flat top
+  - [1.40, 1.90, 0.15, 0.00]    # ramp down
+"""
+
+
+def _ramp_map(tmp_path, slope_override: bool = False):
+    """Test course: floor, ramp up, flat top, ramp down, floor; a marker every 10 cm on the line."""
+    from terrain import Terrain
+    f = tmp_path / "ramp.yaml"
+    f.write_text("markers: []\n" + RAMP_TERRAIN)
+    t = Terrain.load(f)
+    lines = ["markers:"]
+    for i, x in enumerate(np.arange(0.0, 2.45, 0.10)):
+        extra = ", slope_deg: 0.0" if slope_override else ""
+        lines.append(f"  - {{id: {i}, x: {x:.3f}, y: 0.0, z: {t.surface(x):.4f}{extra}}}")
+    f.write_text("\n".join(lines) + "\n" + RAMP_TERRAIN)
+    return f
+
+
+def test_ramp_terrain_heights(tmp_path):
+    from terrain import Terrain
+    t = Terrain.load(_ramp_map(tmp_path))
+    assert not t.flat
+    assert abs(t.surface(0.75) - 0.075) < 1e-12                       # half way up
+    assert abs(t.surface(1.20) - 0.15) < 1e-12 and t.surface(2.2) == 0.0
+    assert abs(t.under(0.70, 0.10) - t.surface(0.80)) < 1e-12        # highest point of a rising ramp: the front
+    assert abs(t.under(1.70, 0.10) - t.surface(1.60)) < 1e-12        # of a falling ramp: the back
+    up = math.atan2(0.15, 0.50)
+    assert abs(t.ramp_slope(0.75, 0.075) - up) < 1e-12
+    assert abs(t.ramp_slope(1.65, t.surface(1.65)) + up) < 1e-12
+    assert t.ramp_slope(1.20, 0.15) == 0.0 and t.ramp_slope(0.75, 0.30) == 0.0   # flat top / not on the ramp
+    steep = tmp_path / "steep.yaml"
+    steep.write_text("markers: []\nterrain:\n  - [0.0, 0.10, 0.0, 0.30]\n")   # 72 deg: a step, not a ramp
+    with pytest.raises(ValueError):
+        Terrain.load(steep)
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("markers: []\nterrain:\n  - [0.0, 0.10]\n")
+    with pytest.raises(ValueError):
+        Terrain.load(bad)
+
+
+def test_profile_keeps_the_clearance_over_ramps(tmp_path):
+    """Up and down a ramp: never closer than the clearance under the footprint, not steeper than allowed,
+    exactly the clearance in the middle of a long ramp gentler than the climb limit."""
+    from terrain import Terrain
+    t = Terrain.load(_ramp_map(tmp_path))
+    for slope in (1.0, 0.2):                       # ramp (0.3) gentler than the limit / steeper than the limit
+        prof = t.profile(CLR, FOOT + MARGIN, slope)
+        xs = np.arange(0.0, 2.4, 0.005)
+        z = np.array([prof(x) for x in xs])
+        assert np.all(z >= np.array([t.under(x, FOOT + MARGIN) for x in xs]) + CLR - 1e-9)
+        assert np.max(np.abs(np.diff(z)) / 0.005) <= slope + 1e-6
+    prof = t.profile(CLR, FOOT + MARGIN, 1.0)
+    # follows the ramp's front (the profile looks one 5 mm grid step further, on the safe side)
+    assert abs(prof(0.75) - (t.surface(0.75 + FOOT + MARGIN + 0.005) + CLR)) < 1e-6
+
+
+def test_markers_on_a_ramp_get_its_slope(tmp_path):
+    m = load_map(_ramp_map(tmp_path))
+    up = math.atan2(0.15, 0.50)
+    assert abs(m[7].slope - up) < 1e-9 and abs(m[16].slope + up) < 1e-9     # x 0.70 up, x 1.60 down
+    assert m[3].slope == 0.0 and m[12].slope == 0.0                         # floor, flat top
+    assert load_map(_ramp_map(tmp_path, slope_override=True))[7].slope == 0.0   # slope_deg wins
+
+
+def test_pose_over_ramps(setup, tmp_path):
+    """Markers glued on ramps (tilted): the pose is right to 1 cm; ignoring the tilt would be cm off."""
+    cfg, _, _ = setup
+    cam, ar = cfg["drone"]["mono_camera"], cfg["drone"]["aruco"]
+    yaw = math.radians(cam.get("mount_yaw_deg", 0.0))
+    mmap = load_map(_ramp_map(tmp_path))
+    flat = load_map(_ramp_map(tmp_path, slope_override=True))       # same markers, tilt ignored
+    tiles = [MarkerTile(m.id, m.x, m.y, m.z, m.slope) for m in mmap.values()]
+    sim = SimMarkerCamera(cfg, "flat", markers=tiles, latency_s=0.0, pixel_noise_px=0.0, miss_rate=0.0)
+    solver, wrong = PoseSolver(cam, mmap), PoseSolver(cam, flat)
+    worst_wrong = 0.0
+    for x, z in ((0.40, 0.17), (0.65, 0.25), (0.85, 0.30), (1.20, 0.32), (1.45, 0.32), (1.70, 0.25)):
+        obs = sim.project((x, 0.0, -z, 0.0, 0.0, yaw), noise=False)
+        mps = aruco.marker_poses(obs, mono_K(cam), None, ar["marker_size_m"], mono_camera_rotation(cam, 0, 0),
+                                 ar["min_side_px"], ar["max_view_angle_deg"])
+        est = solver.solve(mps)
+        assert est is not None and est.n >= 2, (x, z)
+        assert np.linalg.norm(est.p - [x, 0.0, z]) < 0.01, (x, z, est.p)
+        sol = [s for mp in mps if (s := wrong.from_marker(mp)) is not None and mmap[mp.id].slope != 0.0]
+        worst_wrong = max([worst_wrong] + [float(np.linalg.norm(p - [x, 0.0, z])) for p, _ in sol])
+    assert worst_wrong > 0.03                      # the tilt matters: a ramp marker read as flat is > 3 cm off

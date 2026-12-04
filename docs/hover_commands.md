@@ -118,7 +118,7 @@ step, default 5), `--edge-margin` (cm beyond the footprint where a higher box al
   middle box's height.
 - With markers only up to the tall box, the flight turns at x ~117 cm (over the middle box). To fly over the tall
   box: 3 markers on the floor after it (x 170, 180, 190 cm, ids 14-16), added to the map.
-- Lands by itself also when the gear is within 4 cm of the surface below for 0.3 s, or 20 cm above the plan.
+- Lands by itself also when the gear is within 4 cm of the surface below for 0.3 s, or 25 cm above the plan for 0.5 s.
 
 ## If something goes wrong
 
@@ -129,7 +129,7 @@ step, default 5), `--edge-margin` (cm beyond the footprint where a higher box al
 | `Arming refused` or `take-off did not settle` | SwA = STOP first, then read the message |
 | Lines say `WAIT` before take-off | Ctrl+C: still on the ground, never armed |
 
-The script also lands by itself if the markers are lost for 1.5 s, the drone is 25 cm from its setpoint, or above
+The script also lands by itself if the markers are lost for 1.5 s, the drone is 25 cm from its setpoint sideways, along the line or below it (above it: 25 cm over the plan for 0.5 s), or above
 50 cm. The Pixhawk lands if the Pi stops for 2 s, the radio is lost, or the battery drops to 10.5 V.
 
 Disarm by hand (on the ground only): throttle fully down + yaw left (left stick down-left) for ~2 s.

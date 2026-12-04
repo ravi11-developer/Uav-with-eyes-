@@ -139,7 +139,7 @@ class SimCamera:
     def __init__(self, cfg: dict, marker_map: dict, pose_fn, latency_s: float = 0.05, noise_px: float = 0.5,
                  miss_rate: float = 0.05, seed: int = 0):
         from sim.marker_camera import MarkerTile, SimMarkerCamera
-        tiles = [MarkerTile(m.id, m.x, m.y, m.z, 0.0) for m in marker_map.values()]
+        tiles = [MarkerTile(m.id, m.x, m.y, m.z, m.slope) for m in marker_map.values()]
         self.cam = SimMarkerCamera(cfg, "flat", markers=tiles, pose_fn=pose_fn, latency_s=latency_s,
                                    pixel_noise_px=noise_px, miss_rate=miss_rate, seed=seed, clock=time.monotonic)
 

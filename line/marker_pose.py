@@ -31,19 +31,35 @@ R_COURSE_MARKER = np.array([[0.0, 1.0, 0.0],
                             [0.0, 0.0, 1.0]])
 
 
+def course_marker_rotation(slope: float) -> np.ndarray:
+    """Marker axes in the course frame for a marker glued on a ramp rising by `slope` (rad) along +x, arrow up
+    the line (the same frame as sim/marker_camera.MarkerTile). slope 0 = R_COURSE_MARKER (lying flat)."""
+    c, s = math.cos(slope), math.sin(slope)
+    return np.array([[0.0, c, -s],
+                     [-1.0, 0.0, 0.0],
+                     [0.0, s, c]])
+
+
 @dataclass
 class Marker:
     id: int
     x: float
     y: float
     z: float = 0.0
+    slope: float = 0.0       # rad, + rising along x: the marker lies on a ramp (0 = flat)
 
 
 def load_map(path: Path | str = MAP_PATH) -> dict[int, Marker]:
+    """Markers of a map file. A marker's slope is its `slope_deg:` if given, else the slope of the terrain ramp
+    it lies on (terrain.Terrain.ramp_slope: a ramp covering its x whose surface there is within 3 cm of its z)."""
+    from terrain import Terrain                       # local: terrain.py does not import this module
     d = yaml.safe_load(Path(path).read_text())
+    terrain = Terrain.load(path)
     out = {}
     for m in d["markers"]:
-        mk = Marker(int(m["id"]), float(m["x"]), float(m.get("y", 0.0)), float(m.get("z", 0.0)))
+        x, z = float(m["x"]), float(m.get("z", 0.0))
+        slope = math.radians(float(m["slope_deg"])) if "slope_deg" in m else terrain.ramp_slope(x, z)
+        mk = Marker(int(m["id"]), x, float(m.get("y", 0.0)), z, slope)
         if mk.id in out:
             raise ValueError(f"marker id {mk.id} appears twice in {path}")
         out[mk.id] = mk
@@ -90,8 +106,9 @@ class PoseSolver:
         m = self.map.get(mp.id)
         if m is None:
             return None
-        R_course_cam = R_COURSE_MARKER @ mp.R.T
-        cam = np.array([m.x, m.y, m.z]) + R_COURSE_MARKER @ (-mp.R.T @ mp.t)
+        R_cm = R_COURSE_MARKER if m.slope == 0.0 else course_marker_rotation(m.slope)
+        R_course_cam = R_cm @ mp.R.T
+        cam = np.array([m.x, m.y, m.z]) + R_cm @ (-mp.R.T @ mp.t)
         R_course_body = R_course_cam @ self.R_body_cam.T
         return cam - R_course_body @ self.off_body, R_course_body
 

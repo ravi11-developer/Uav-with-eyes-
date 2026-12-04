@@ -4,7 +4,8 @@
 #
 # x / y measured from two top-view photos (docs/terrain/), scale = the 76 mm black squares, +-1 cm. START = 15 cm
 # before marker 0. Order from the start: 0..6 (long box; re-laid 2026-12-04 so the ids run forward), 7 8 (orange),
-# 9 10 11 (middle), 12 13 (tall), then 14..27 on a green strip on the floor after the tall box.
+# 9 10 11 (middle), 12 13 (tall), then 14..27 on a green strip on the floor after the tall box, then 28 29 (floor),
+# 30-34 ramp up, 35-39 black box (27 cm), 40-44 ramp down, 45-49 floor.
 # Box tops: long 6 cm, orange 12, middle 27, tall 35 (user, 2026-12-04 12:30; tape on 12-04 morning said 25 / 32).
 # Use with:  line_nav.py --map line/markers_terrain.yaml ...
 markers:
@@ -46,6 +47,37 @@ markers:
   - {id: 25, x: 2.766, y: -0.007, z: 0.000}
   - {id: 26, x: 2.868, y: -0.007, z: 0.000}
   - {id: 27, x: 2.964, y: -0.009, z: 0.000}
+  # ---- ramp extension after the green strip (2026-12-04 ~16:50). x / y from three overlapping phone photos
+  # (docs/ramp_measure/: one bundle adjustment, markers 26/27 fixed at their map spots, 76 mm squares, box top
+  # 27 cm and both ramps 0 -> 27 cm given by the user; reprojection rms 1.1 px). x +-1 cm near 27 growing to
+  # ~+-3 cm at 49; y +-2-3 cm (the extension bends ~2 deg left). Marker 50 (not in DICT_4X4_50): removed.
+  # blue paper on the floor
+  - {id: 28, x: 3.082, y: -0.003, z: 0.000}
+  - {id: 29, x: 3.181, y: -0.002, z: 0.000}
+  # cardboard ramp UP, 30.7 deg (slope taken from the terrain)
+  - {id: 30, x: 3.292, y: 0.018, z: 0.024}
+  - {id: 31, x: 3.382, y: 0.019, z: 0.077}
+  - {id: 32, x: 3.472, y: 0.024, z: 0.130}
+  - {id: 33, x: 3.560, y: 0.025, z: 0.182}
+  - {id: 34, x: 3.657, y: 0.027, z: 0.240}
+  # black box top, 27 cm
+  - {id: 35, x: 3.780, y: 0.035, z: 0.270}
+  - {id: 36, x: 3.893, y: 0.039, z: 0.270}
+  - {id: 37, x: 4.002, y: 0.044, z: 0.270}
+  - {id: 38, x: 4.107, y: 0.050, z: 0.270}
+  - {id: 39, x: 4.206, y: 0.053, z: 0.270}
+  # cardboard ramp DOWN, 28.3 deg (slope taken from the terrain)
+  - {id: 40, x: 4.350, y: 0.056, z: 0.244}
+  - {id: 41, x: 4.446, y: 0.057, z: 0.193}
+  - {id: 42, x: 4.543, y: 0.056, z: 0.141}
+  - {id: 43, x: 4.641, y: 0.054, z: 0.088}
+  - {id: 44, x: 4.739, y: 0.061, z: 0.035}
+  # blue paper on the floor
+  - {id: 45, x: 4.854, y: 0.078, z: 0.000}
+  - {id: 46, x: 4.958, y: 0.082, z: 0.000}
+  - {id: 47, x: 5.063, y: 0.085, z: 0.000}
+  - {id: 48, x: 5.170, y: 0.089, z: 0.000}
+  - {id: 49, x: 5.276, y: 0.091, z: 0.000}
 
 # Surface under the course (line/terrain.py, constant-clearance height profile): [x_start, x_end, height], metres.
 # Anything not listed = the floor (0). The drone's start spot must be on a listed surface or the floor.
@@ -59,3 +91,7 @@ terrain:
   - [1.006, 1.353, 0.270]   # middle (27 cm, was 25)
   - [1.356, 1.605, 0.350]   # tall (35 cm, was 32)
   # after the tall box: the FLOOR (0) under the green strip (markers 14..27, x 1.667 .. 2.959) - not listed = floor
+  - [3.253, 3.708, 0.000, 0.270]   # ramp UP 30.7 deg (cardboard, markers 30-34)
+  - [3.708, 4.303, 0.270]          # black box, top 27 cm (markers 35-39)
+  - [4.303, 4.804, 0.270, 0.000]   # ramp DOWN 28.3 deg (cardboard, markers 40-44)
+  # after the ramp down: the floor again (blue paper, markers 45-49)

@@ -74,8 +74,11 @@ mono_camera:
   sensor_height: 800
   working_width: 960              # images are processed at 960 x 600: the 110 deg lens makes markers small, 640 px
                                   # gave 7.7 mm median error in sim, 960 px 5.1 mm (13 ms/frame detection on the Pi 4)
-  exposure_us: 1500               # short fixed exposure: sharp markers while moving
-  analogue_gain: 1.0              # sensor gain with that exposure (1 = none). DEPENDS ON THE ROOM LIGHT:
+  exposure_us: 3000               # short fixed exposure: sharp markers while moving
+  analogue_gain: 2.0              # sensor gain with that exposure (1 = none). DEPENDS ON THE ROOM LIGHT:
+                                  # 2026-12-04 ~17:15 EVENING / room light: sweep at the start -> 3 ms / gain 2
+                                  # best (5.0 markers/frame, contrast 128; 1.5 ms / gain 1 only 3.3, mean 49).
+                                  # Bright DAYLIGHT: use 1500 / 1.0 instead (09:40 sweep below).
                                   # 2026-12-04 09:40 DAYLIGHT: 3 ms / gain 4 washed out (mean 179, black squares grey,
                                   # 0 markers); 1.5 ms / gain 1 -> mean 74, 3 markers (3 ms / 1.5 -> 1 marker).
                                   # 2026-12-03 DIM ROOM (lights only): 3 ms / gain 1 was mean 40, no marker; 3 ms /
