@@ -1,0 +1,17 @@
+# Step 1 of the hover-stability fixes (2026-12-04, from the Pixhawk logs of the out-and-back flights).
+# NOT loaded yet. Load on the Pi, AFTER the mechanical fixes (motors straight, CG centred, bracket tight):
+#   .venv/bin/python -m tools.load_params line/params_stability.parm --url /dev/ttyACM0,115200
+# Undo: MOT_BAT_VOLT_MAX 0, MOT_BAT_VOLT_MIN 0, VISO_POS_M_NSE 0.03.
+#
+# Battery voltage compensation: off until now (0/0). The pack sagged 11.7 -> 10.3 V in hover, so the same motor
+# command gave less and less thrust and the height/position loops got weaker during every flight.
+MOT_BAT_VOLT_MAX 12.6
+MOT_BAT_VOLT_MIN 9.9
+# Vision position noise: 3 cm told the EKF to follow every marker frame; 15 % of frames had only 1 marker and the
+# height jumped up to 11 cm between frames. 5 cm smooths those jumps (the EKF still follows within ~1-2 cm).
+VISO_POS_M_NSE 0.05
+# Pitch trim: in steady hover both flights needed +1.2 / +1.4 deg NOSE-UP on average just to stay in place (the
+# board's "level" is not the frame's thrust direction). Until the I-term builds up after lift-off the drone
+# therefore slides towards its nose (the 14 cm take-off slide). +1.33 deg = +0.0232 rad on the old -0.01495404.
+# (Roll needed only -0.4 deg: left alone.) Positive AHRS_TRIM_Y = the vehicle pitches up. Undo: -0.01495404.
+AHRS_TRIM_Y 0.0083

@@ -1,13 +1,16 @@
 """Camera calibration for the single OV9281 (ArUco setup).
 
 Single camera (ArUco setup, Arducam B0224 OV9281 with the 110 deg (H) M12 lens on the Pi 4), with the printed ChArUco board
-(markers/charuco_calibration_7x10_25mm_A4.pdf: 7 x 10 squares of 25 mm, 18 mm markers, DICT_5X5_100):
+(markers/charuco_calibration_5x7_35mm_A4.pdf: 5 x 7 squares of 35 mm, 26 mm markers, DICT_5X5_100;
+the earlier 7 x 10 / 25 mm board had markers too small to detect near the edges of the 110 deg lens):
   1. Lock the focus first (~30 cm). Measure one printed square; pass it as --square if it is not 25.0 mm.
   2. python -m perception.calibration mono-capture --out mono_imgs/ -n 30   (live picture: http://<pi>:8000/)
        Hold the board at 0.15-0.5 m, tilted, in every part of the image: the CORNERS and EDGES matter most,
        that is where the wide-angle lens distorts (a small board far away only calibrates the centre).
-  3. python -m perception.calibration mono-calibrate mono_imgs/ [--square 0.025]
-       -> config/mono_calib.yaml (K, D at the capture size, RMS). Check: RMS < 0.5 px.
+  3. python -m perception.calibration mono-calibrate mono_imgs/ [--square 0.035]
+       -> config/mono_calib.yaml (K, D at the capture size, RMS, rotate_180). Check: RMS < 0.5 px.
+     Set mono_camera.rotate_180 in config/drone.yaml BEFORE step 2: the flip changes K, and load_mono_calib refuses
+     a calibration made with the other setting.
 clearance_sources/aruco.py loads it with load_mono_calib(cfg) (scaled to the 640 px working width).
 """
 from __future__ import annotations
@@ -21,7 +24,7 @@ import numpy as np
 import yaml
 
 MONO_CALIB_PATH = Path(__file__).resolve().parent.parent / "config" / "mono_calib.yaml"
-CHARUCO = dict(squares=(7, 10), square_m=0.025, marker_m=0.018, dictionary="DICT_5X5_100")
+CHARUCO = dict(squares=(5, 7), square_m=0.035, marker_m=0.026, dictionary="DICT_5X5_100")
 
 
 def save(calib: dict, path: Path = MONO_CALIB_PATH):
@@ -56,9 +59,10 @@ def calibrate_mono(images, square_m: float = CHARUCO["square_m"]) -> dict:
     if len(objs) < 8:
         raise ValueError(f"only {len(objs)} usable views (need >= 8)")
     size = images[0].shape[::-1]
-    # Rational model (k1..k6, p1, p2): the B0224's 110 deg lens has more barrel distortion than the 5-coefficient
-    # model fits; the 8-coefficient vector works unchanged with solvePnP / undistortPoints.
-    rms, K, D, _, _ = cv2.calibrateCamera(objs, imgs, size, None, None, flags=cv2.CALIB_RATIONAL_MODEL)
+    # Standard 5-coefficient model (k1, k2, p1, p2, k3). 2026-12-03: the rational 8-coefficient model fitted no better
+    # (RMS 0.95 vs 1.05 px) but over-fitted (coefficients in the hundreds that cancel; marker height 9.6 cm vs 10.4 cm
+    # with std5 and 10.5 measured), so it is no longer used.
+    rms, K, D, _, _ = cv2.calibrateCamera(objs, imgs, size, None, None, flags=0)
     return {"image_size": list(size), "rms_px": float(rms), "n_views": len(objs), "square_m": square_m,
             "K": K.tolist(), "D": D.ravel().tolist()}
 
@@ -69,6 +73,11 @@ def load_mono_calib(cfg: dict, path: Path = MONO_CALIB_PATH):
     if not Path(path).exists():
         raise FileNotFoundError(f"{path} missing: run `python -m perception.calibration mono-calibrate` first")
     c = yaml.safe_load(Path(path).read_text())
+    want = bool(cfg["drone"]["mono_camera"].get("rotate_180", False))
+    if bool(c.get("rotate_180", False)) != want:
+        # A 180 deg flip moves the principal point (cx, cy) to the other side: K would be wrong by cm.
+        raise ValueError(f"{path} was calibrated with rotate_180={c.get('rotate_180', False)} but config/drone.yaml "
+                         f"has rotate_180={want}: calibrate again with the current setting")
     K = np.array(c["K"], dtype=np.float64)
     s = mono_image_size(cfg["drone"]["mono_camera"])[0] / c["image_size"][0]
     K[:2] *= s
@@ -142,6 +151,9 @@ def main(argv=None):
         return
     imgs = [cv2.imread(f, cv2.IMREAD_GRAYSCALE) for f in sorted(glob.glob(str(Path(a.folder) / "*.png")))]
     calib = calibrate_mono(imgs, a.square)
+    from clearance_sources.base import load_config
+    # The frames came from mono-capture, which flips them when rotate_180 is set: record that with K and D.
+    calib["rotate_180"] = bool(load_config()["drone"]["mono_camera"].get("rotate_180", False))
     save(calib, Path(a.out))
     print(f"RMS {calib['rms_px']:.3f} px from {calib['n_views']} views, fx {calib['K'][0][0]:.1f} px -> {a.out}")
 

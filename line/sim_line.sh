@@ -20,10 +20,14 @@ load() {
   $PY -m tools.load_params line/params_line_sim.parm --url $URL >/dev/null || true
 }
 
+# Start heading = the camera's mount yaw (config/drone.yaml mono_camera.mount_yaw_deg): the CAMERA looks along the
+# markers (+x = north), so with the camera at the tail (180) the drone starts facing south.
+HDG=$($PY -c "import yaml; print(int(yaml.safe_load(open('config/drone.yaml'))['mono_camera'].get('mount_yaw_deg', 0)) % 360)")
+
 if [ "${KEEP:-0}" != 1 ]; then
   docker rm -f $NAME >/dev/null 2>&1 || true
   docker run -d --name $NAME --network host "$IMAGE" -I 0 --model x --speedup 1 \
-    --home 17.4457,78.3486,500,0 --defaults /ap/copter.parm \
+    --home 17.4457,78.3486,500,$HDG --defaults /ap/copter.parm \
     --serial0 tcp:0 --serial1 udpclient:127.0.0.1:14550 >/dev/null
   wait_port
   for pass in 1 2; do

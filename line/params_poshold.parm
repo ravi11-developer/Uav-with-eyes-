@@ -1,0 +1,16 @@
+# Step 2 of the hover-stability fixes (2026-12-04 08:30), from Pixhawk log 57 (flights 07:23 hover, 07:24 terrain,
+# and three later ones). Attitude tracking is fine (roll/pitch error rms 0.5-0.9 deg), the rate gains stay.
+# The problem is a slow SIDEWAYS (East) swing: period 4-7 s, position error rms 6 cm (max 21), twice the forward axis.
+# In PIDE the I-term swings (sd 0.09-0.11) at half the P-term's size while the D-term (damping) is tiny (sd 0.04):
+# the velocity loop overshoots slowly and nothing damps it.
+# Load on the Pi:  .venv/bin/python -m tools.load_params line/params_poshold.parm --url /dev/ttyACM0,115200
+# Undo: PSC_NE_VEL_I 1, PSC_NE_VEL_D 0.25, INS_LOG_BAT_MASK 0, INS_LOG_BAT_OPT 0.
+#
+# Half the velocity-loop I: less slow overshoot (it still trims out the constant CG / thrust offset, just slower).
+PSC_NE_VEL_I 0.5
+# Double the velocity-loop D: more damping of the swing (filtered at PSC_NE_VEL_FLTD 5 Hz).
+PSC_NE_VEL_D 0.5
+# Logging only: IMU batch sampler (pre- and post-filter) for an FFT of the motor noise. The vibration is borderline
+# (VibeZ 15-16 m/s2) and the harmonic notch is off; the normal IMU log (25 Hz) is too slow to find the motor frequency.
+INS_LOG_BAT_MASK 1
+INS_LOG_BAT_OPT 4

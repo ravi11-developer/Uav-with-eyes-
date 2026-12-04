@@ -20,14 +20,52 @@ sharp_sensor:                     # optional ground truth, Sharp GP2Y0A41SK0F (4
 ir_projector_nm: 850
 
 # ArUco setup (docs/aruco_design.md): ONE Arducam B0224 OV9281 on the Raspberry Pi 4,
-# 45 deg down and turned 90 deg ("portrait": the 110 deg side looks along the course). The stereo `camera:` /
+# tilted down and turned 90 deg ("portrait": the 110 deg side looks along the course). The stereo `camera:` /
 # `stereo:` sections above stay for the stereo pipeline (clearance_source: vision).
 mono_camera:
   model: Arducam B0224 OV9281 1 MP global shutter, NoIR mono, M12 lens 130 deg (D) / 110 (H) / 90 (V)
-  tilt_deg: 45.0                  # below horizontal
+  mount_yaw_deg: 180.0            # which way the camera looks, about the drone's vertical axis: 0 = out of the
+                                  # Pixhawk's nose (its arrow), 180 = out of its TAIL. 2026-12-04: the camera is on the
+                                  # side opposite the Pixhawk's nose -> 180. The drone flies tail-first along the line.
+                                  # WRONG VALUE = vision heading 180 deg off = the EKF steers the wrong way (fly-away)
+  tilt_deg: 41.6                  # below horizontal (relative to the Pixhawk), along the camera's looking direction.
+                                  # 2026-12-04 ~12:00, bracket set to ~40-45 deg for the 15 -> 9 cm clearance runs:
+                                  # steady 3-marker check, camera at 41.6 +- 0.75 (44.1 a few minutes earlier)
+                                  # 2026-12-04 ~10:45, camera twisted back to straight (yaw -168 -> -179): steady
+                                  # 6-marker check pitch diff +16.5 +- 0.4 at 48.6 -> 32.1
+                                  # 2026-12-04 10:00: 62.2 (reading taken while the drone was being handled: discard)
+                                  # 2026-12-04 10:10, drone still, 4 markers: pitch diff +13.6 +- 0.4 at 62.2 -> 48.6
+                                  # 2026-12-04 09:50, after the 09:38 hover + AHRS trim reload: steady 3-marker check
+                                  # pitch diff +5.3 at 61.5 -> 56.0, i.e. the BRACKET MOVED ~10 deg (46 -> 56) in that
+                                  # hover/landing: tighten it. (A 2-marker reading at x -16 said 61.5: discard those.)
+                                  # 2026-12-04 08:10, camera raised (~28 cm above the floor): check pitch diff -17.2
+                                  # at 29.0 -> 46.0 (5-6 markers)
+                                  # 2026-12-04 07:58, legs removed + Level Horizon redone: check pitch diff +27.0
+                                  # at 56.0 -> 29.0 (camera re-angled much flatter)
+                                  # 2026-12-04 pre out-and-back check: pitch diff +5.5 at 55.1 -> 49.6
+                                  # 2026-12-04 after out-and-back flights: pitch diff -6.4 at 49.6 -> 56.0
+                                  # (moves ~6 deg every flight: the bracket is loose)
+                                  # 2026-12-04 after flight 2 (bracket moved in the landing): check pitch diff -7.5 deg
+                                  # at 47.6 -> 55.1 (diff = tilt_deg - true tilt). Before the flight: 47.6
+  mount_roll_deg: 3.9             # camera turned in its bracket about its looking direction (+ = its right side down).
+                                  # 2026-12-04 07:58 (legs removed): check roll diff +1.7 at 2.7 -> 4.4
+                                  # 2026-12-04 08:10 (camera raised): roll diff +0.4 at 4.4 -> 4.8
+                                  # 2026-12-04 09:50 (after the hover): roll diff -0.85 at 4.8 -> 4.0
+                                  # 2026-12-04 10:10 (drone still): roll diff +0.74 at 4.0 -> 4.7
+                                  # 2026-12-04 ~10:45 (camera re-aimed): roll diff -1.42 at 4.7 -> 3.3
+                                  # 2026-12-04 ~12:00 (bracket set ~42 deg): camera roll 3.9 +- 0.1
+                                  # 2026-12-04 after flight 2: check roll diff -1.9 deg at 4.6 -> 2.7 (diff = true - set)
   portrait: true                  # sensor long side along the course
-  height_above_gear_bottom_m: 0.12
-  offset_ahead_of_centre_m: 0.10
+  rotate_180: true                # the board is mounted the other way round: camera/mono.py flips every frame 180 deg
+                                  # (sensor hflip + vflip) so the course ahead is on the LEFT of the image, as the
+                                  # portrait geometry expects. Calibrate AFTER this is set (mono_calib.yaml records it)
+  height_above_gear_bottom_m: 0.05    # lens centre above the lowest point of the drone. 2026-12-04 07:40: LEGS REMOVED,
+                                      # lens 5 cm above the ground (user). Before (with legs, 45 deg mount): 11.7 cm
+                                      # from line_nav.py --check with the drone and the markers on the same surface
+                                      # (z read 3.2 cm with 8.5; marker spacing 9.9 vs 10 cm: scale OK). Planned 12 cm.
+                                      # Earlier mount (37 deg): 10.5 cm
+  offset_ahead_of_centre_m: 0.09      # lens ahead of the frame centre, centred left-right. 2026-12-03: MEASURED 9 cm on
+                                      # the 37 deg mount: re-measure after the 45 deg re-mount
   hfov_long_deg: 110.0            # field of view across the sensor's long (1280 px) side (Arducam spec). Only for the
                                   # nominal pinhole model (sim, --no-calib): this wide lens has strong barrel distortion,
                                   # real distances need config/mono_calib.yaml (perception.calibration mono-calibrate)
@@ -36,7 +74,12 @@ mono_camera:
   sensor_height: 800
   working_width: 960              # images are processed at 960 x 600: the 110 deg lens makes markers small, 640 px
                                   # gave 7.7 mm median error in sim, 960 px 5.1 mm (13 ms/frame detection on the Pi 4)
-  exposure_us: 3000               # short fixed exposure: sharp markers while moving
+  exposure_us: 1500               # short fixed exposure: sharp markers while moving
+  analogue_gain: 1.0              # sensor gain with that exposure (1 = none). DEPENDS ON THE ROOM LIGHT:
+                                  # 2026-12-04 09:40 DAYLIGHT: 3 ms / gain 4 washed out (mean 179, black squares grey,
+                                  # 0 markers); 1.5 ms / gain 1 -> mean 74, 3 markers (3 ms / 1.5 -> 1 marker).
+                                  # 2026-12-03 DIM ROOM (lights only): 3 ms / gain 1 was mean 40, no marker; 3 ms /
+                                  # gain 4 worked -> go back to 3000 / 4.0 when flying in the dark.
 aruco:
   dictionary: DICT_4X4_50
   marker_size_m: 0.076            # black square edge: MEASURED on the print (2026-12-03: 76 mm, printer at 95 %)

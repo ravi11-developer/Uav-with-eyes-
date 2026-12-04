@@ -50,7 +50,10 @@ On the Pi (`ssh <pi-user>@raspberrypi.local`, repo in `~/pushpak-vimaan-terrain-
 python3 line/line_nav.py --check
 ```
 
-Put the drone on the start mark, facing along the line. Each line shows camera fps, markers used, the drone's
+Put the drone on the start mark with the **camera** looking along the line. The camera is at the Pixhawk's **tail**
+(`mount_yaw_deg: 180` in `config/drone.yaml`), so the Pixhawk's arrow points **back towards the start**, yaw reads
+~180, and the drone flies tail-first. Pilot: stand where the drone's nose points away from you, so the sticks are not
+reversed. Each line shows camera fps, markers used, the drone's
 x / y / z, EKF difference, IMU-vs-camera tilt, and `OK` or `WAIT: <reason>`. Expect:
 
 | Reading | Good |

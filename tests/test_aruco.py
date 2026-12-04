@@ -25,7 +25,7 @@ class Clock:
 
 
 def test_portrait_rotation_is_a_rotation_and_long_side_runs_along_the_course():
-    cam = load_config("10cm")["drone"]["mono_camera"]
+    cam = dict(load_config("10cm")["drone"]["mono_camera"], mount_roll_deg=0.0)   # ideal mount (no bracket twist)
     R = mono_camera_rotation(cam)
     assert np.allclose(R.T @ R, np.eye(3), atol=1e-9) and np.isclose(np.linalg.det(R), 1.0)
     assert abs(R[0, 0]) > 0.5 and abs(R[1, 0]) < 1e-9       # sensor u axis lies in the x-z plane (along the course)
@@ -154,7 +154,9 @@ def test_mono_calibration_recovers_the_focal_length():
     rng = np.random.default_rng(0)
     board = charuco_board()
     ppm = 4000.0                                             # board image pixels per metre
-    bw, bh = int(7 * 0.025 * ppm), int(10 * 0.025 * ppm)
+    from perception.calibration import CHARUCO
+    (nc, nr), sq = CHARUCO["squares"], CHARUCO["square_m"]
+    bw, bh = int(nc * sq * ppm), int(nr * sq * ppm)
     bimg = board.generateImage((bw, bh), marginSize=0)
     W, H, f = 1280, 800, 820.0
     K = np.array([[f, 0, W / 2], [0, f, H / 2], [0, 0, 1.0]])
@@ -172,3 +174,20 @@ def test_mono_calibration_recovers_the_focal_length():
     c = calibrate_mono(views)
     assert c["rms_px"] < 0.5
     assert abs(c["K"][0][0] - f) / f < 0.01 and abs(c["K"][1][1] - f) / f < 0.01
+
+
+def test_calibration_refuses_the_other_rotate_180_setting(tmp_path):
+    from perception.calibration import load_mono_calib, save
+    cfg = load_config("10cm")
+    cam = cfg["drone"]["mono_camera"]
+    calib = {"image_size": [cam["sensor_width"], cam["sensor_height"]], "rms_px": 0.3, "n_views": 20,
+             "K": [[450.0, 0, 640.0], [0, 450.0, 400.0], [0, 0, 1.0]], "D": [0.0] * 8}
+    p = tmp_path / "mono_calib.yaml"
+    for flip in (False, True):
+        save({**calib, "rotate_180": flip}, p)
+        cam["rotate_180"] = flip
+        K, _ = load_mono_calib(cfg, p)                       # same setting: loads, scaled to the working width
+        assert np.isclose(K[0, 2], 640.0 * cam["working_width"] / cam["sensor_width"])
+        cam["rotate_180"] = not flip
+        with pytest.raises(ValueError, match="rotate_180"):
+            load_mono_calib(cfg, p)

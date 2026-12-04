@@ -1,0 +1,21 @@
+# ArUco markers on the line: id and the spot of the CENTRE of its black square, metres, course frame.
+# x = along the line (the printed arrows point this way), y = + LEFT of the line's centre, z = height of the surface
+# (0 = floor). Origin = the START MARK: the drone's centre sits on it before take-off, facing +x.
+# AFTER GLUING: measure every centre from the start mark with a tape (+-5 mm) and correct x (and y if off-centre).
+# Delete the lines of markers you did not lay. The arrows must all point along +x.
+#
+# 2026-12-03: the green hover strip: markers 21-27 in one row, ~10 cm apart (from a photo), tops pointing to 27.
+# +x = towards 27. Start mark 15 cm before marker 21's centre, on the markers' centre line. MEASURE x with a tape.
+# Why 15 cm (simulated with tilt 37, 10.5 cm, 9 cm ahead): on the floor 4 markers usable (10 cm gap: only 2,
+# the minimum for take-off); hovering 6.
+# Hover only: flights must stay before x = last marker - 50 cm = 0.25 m, so --line is not possible on this strip.
+# Use with:  line_nav.py --map line/markers_hover_strip.yaml ...   (the full 4 m course, ids 0-39, is the default
+# map line/markers_line.yaml)
+markers:
+  - {id: 21, x: 0.150, y: 0.000}
+  - {id: 22, x: 0.250, y: 0.000}
+  - {id: 23, x: 0.350, y: 0.000}
+  - {id: 24, x: 0.450, y: 0.000}
+  - {id: 25, x: 0.550, y: 0.000}
+  - {id: 26, x: 0.650, y: 0.000}
+  - {id: 27, x: 0.750, y: 0.000}

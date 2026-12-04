@@ -1,0 +1,10 @@
+# Flight trim on top of the Level Horizon (2026-12-04 ~09:45), from the 09:38 hover (Pixhawk log 64).
+# After the 07:40 Level Horizon (AHRS_TRIM_X 0.00147, AHRS_TRIM_Y -0.01704) the drone slid 12 cm towards its nose and
+# 11 cm sideways at lift-off: in steady hover it needed DesPitch +1.40 deg (nose up) and DesRoll +0.90 deg (right).
+# Same finding as params_stability.parm (+1.33 deg pitch) before the Level Horizon replaced it.
+# Positive AHRS_TRIM_Y = vehicle pitches up; positive AHRS_TRIM_X = vehicle rolls right.
+# Load on the Pi:  .venv/bin/python -m tools.load_params line/params_trim.parm --url /dev/ttyACM0,115200
+# Undo: AHRS_TRIM_X 0.001468929, AHRS_TRIM_Y -0.01704095.
+# NOTE: moving the battery (CG) changes what is needed: re-check DesPitch / DesRoll in the next log.
+AHRS_TRIM_X 0.01718
+AHRS_TRIM_Y 0.00739

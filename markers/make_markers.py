@@ -1,6 +1,7 @@
 """Make the printable ArUco sheets, the calibration board and the figures for aruco_design.md.
 
 Run from the repo root:  .venv/bin/python markers/make_markers.py
+Extra IDs only (longer course):  .venv/bin/python markers/make_markers.py --ids 40-109
 Outputs land next to this file (markers/).
 
 Print the PDFs at **100 % / "Actual size"** (never "Fit to page"), then measure the 50 mm check bar
@@ -65,36 +66,40 @@ def check_bar(ax, y_mm):
             fontsize=6.5, va="center")
 
 
-def marker_pages():
+def marker_pages(first=0, last=N_MARKERS - 1, dict_id=DICT_ID, dict_name="DICT_4X4_50", path=None):
+    """IDs first..last (inclusive), 4 per A4 page. The 4x4 dictionaries are nested (the first 50 of
+    DICT_4X4_250 are exactly DICT_4X4_50), so sheets from different ranges mix on one course."""
+    dictionary = cv2.aruco.getPredefinedDictionary(dict_id)
+    ids = list(range(first, last + 1))
+    n_pages = (len(ids) + 3) // 4
     tile = MARKER_MM + 2 * QUIET_MM           # 98 mm
     gap = 6.0
     x_start = (A4_W - (2 * tile + gap)) / 2
     y_start = 30.0
-    path = OUT / "aruco_4x4_50_80mm_ids00-39_A4.pdf"
+    path = path or OUT / "aruco_4x4_50_80mm_ids00-39_A4.pdf"
     with PdfPages(path) as pdf:
-        for page in range(N_MARKERS // 4):
+        for page in range(n_pages):
             fig = plt.figure(figsize=(A4_W / 25.4, A4_H / 25.4))
             ax = a4_axes(fig)
-            ax.text(A4_W / 2, A4_H - 12, f"Pushpak Vimaan terrain markers  |  ArUco DICT_4X4_50  |  "
-                    f"black square = {MARKER_MM:.0f} mm  |  page {page + 1}/{N_MARKERS // 4}",
+            ax.text(A4_W / 2, A4_H - 12, f"Pushpak Vimaan terrain markers  |  ArUco {dict_name}  |  "
+                    f"black square = {MARKER_MM:.0f} mm  |  page {page + 1}/{n_pages}",
                     ha="center", fontsize=8)
             check_bar(ax, 18)
-            for j in range(4):
-                idx = page * 4 + j
+            for j, idx in enumerate(ids[page * 4:page * 4 + 4]):
                 col, row = j % 2, j // 2
                 tx = x_start + col * (tile + gap)
                 ty = y_start + row * (tile + 20)
                 # dashed cut line = outer edge of the white quiet zone
                 ax.add_patch(Rectangle((tx, A4_H - ty - tile), tile, tile, fill=False,
                                        linestyle=(0, (2, 2)), linewidth=0.4, edgecolor="0.55"))
-                draw_cells(ax, bits(DICT, idx, 6), tx + QUIET_MM, ty + QUIET_MM, MARKER_MM)
+                draw_cells(ax, bits(dictionary, idx, 6), tx + QUIET_MM, ty + QUIET_MM, MARKER_MM)
                 # ID label OUTSIDE the cut line (write the ID on the back before cutting)
                 ax.text(tx + tile / 2, A4_H - ty - tile - 5, f"ID {idx}   (arrow = front edge, point it along +X of the course)",
                         ha="center", fontsize=7)
                 ax.annotate("", xy=(tx + tile / 2, A4_H - ty + 4.5), xytext=(tx + tile / 2, A4_H - ty + 0.5),
                             arrowprops=dict(arrowstyle="-|>", lw=0.6, color="0.3"))
             pdf.savefig(fig)
-            if page == 0:
+            if page == 0 and first == 0:
                 fig.savefig(OUT / "print_sheet_page1_preview.png", dpi=110)
             plt.close(fig)
     return path
@@ -200,6 +205,12 @@ def layout_figure():
 
 
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "--ids":       # e.g. --ids 40-109: only that marker range
+        a, b = (int(v) for v in sys.argv[2].split("-"))
+        print(marker_pages(a, b, cv2.aruco.DICT_4X4_250, "DICT_4X4_250",
+                           OUT / f"aruco_4x4_250_80mm_ids{a:02d}-{b}_A4.pdf"))
+        sys.exit()
     print(marker_pages())
     print(charuco_page())
     single_marker_figure()
