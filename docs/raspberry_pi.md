@@ -14,3 +14,4 @@ ssh <pi-user>@raspberrypi.local
 ```
 
 See [../rasp.md](../rasp.md) for the hotspot name and password and for connection troubleshooting.
+ 

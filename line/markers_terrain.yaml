@@ -6,7 +6,7 @@
 # before marker 0. Order from the start: 0..6 (long box; re-laid 2026-12-04 so the ids run forward), 7 8 (orange),
 # 9 10 11 (middle), 12 13 (tall), then 14..27 on a green strip on the floor after the tall box, then 28 29 (floor),
 # 30-34 ramp up, 35-39 black box (27 cm), 40-44 ramp down, 45-49 floor.
-# Box tops: long 6 cm, orange 12, middle 27, tall 35 (user, 2026-12-04 12:30; tape on 12-04 morning said 25 / 32).
+# Box tops: long 6 cm, orange 12, middle 28.5, tall 28.5 (user, 2026-12-05; 12-04 12:30: 27 / 35; tape 12-04 morning: 25 / 32).
 # Use with:  line_nav.py --map line/markers_terrain.yaml ...
 markers:
   # long box (x 6.4 .. 79.0 cm), top 6 cm (tape)
@@ -20,13 +20,13 @@ markers:
   # orange box (x 79.6 .. 99.9 cm), top 12 cm
   - {id: 7,  x: 0.856, y: 0.000, z: 0.120}
   - {id: 8,  x: 0.949, y: 0.000, z: 0.120}
-  # middle box (x 100.6 .. 135.3 cm), top 27 cm (2026-12-04 12:30, user: was 25)
-  - {id: 9,  x: 1.063, y: 0.000, z: 0.270}
-  - {id: 10, x: 1.161, y: 0.000, z: 0.270}
-  - {id: 11, x: 1.260, y: 0.000, z: 0.270}
-  # tall box (x 135.6 .. 160.5 cm), top 35 cm (2026-12-04 12:30, user: was 32)
-  - {id: 12, x: 1.420, y: 0.000, z: 0.350}
-  - {id: 13, x: 1.519, y: 0.000, z: 0.350}
+  # middle box (x 100.6 .. 135.3 cm), top 28.5 cm (2026-12-05, user; was 27, tape 25)
+  - {id: 9,  x: 1.063, y: 0.000, z: 0.285}
+  - {id: 10, x: 1.161, y: 0.000, z: 0.285}
+  - {id: 11, x: 1.260, y: 0.000, z: 0.285}
+  # tall box (x 135.6 .. 160.5 cm), top 28.5 cm (2026-12-05, user; was 35, tape 32)
+  - {id: 12, x: 1.420, y: 0.000, z: 0.285}
+  - {id: 13, x: 1.519, y: 0.000, z: 0.285}
   # floor strip after the tall box (green paper, added 2026-12-04 ~10:10), on the FLOOR (z 0). Measured by OpenCV from
   # one top-view phone photo (bundle adjustment of all 15 markers: focal length, camera pose, marker poses; 76 mm
   # squares = scale, tall box top 32 cm = depth; reprojection rms 0.6 px). Relative to marker 13: x +-0.7 cm,
@@ -88,8 +88,8 @@ terrain:
                             # 23 (tape value). If vision reads low everywhere instead, the drone flies ~3 cm higher.
   - [0.064, 0.790, 0.060]   # long box, top 6 cm
   - [0.796, 0.999, 0.120]   # orange
-  - [1.006, 1.353, 0.270]   # middle (27 cm, was 25)
-  - [1.356, 1.605, 0.350]   # tall (35 cm, was 32)
+  - [1.006, 1.353, 0.285]   # middle (28.5 cm, 2026-12-05; was 27)
+  - [1.356, 1.605, 0.285]   # tall (28.5 cm, 2026-12-05; was 35)
   # after the tall box: the FLOOR (0) under the green strip (markers 14..27, x 1.667 .. 2.959) - not listed = floor
   - [3.253, 3.708, 0.000, 0.270]   # ramp UP 30.7 deg (cardboard, markers 30-34)
   - [3.708, 4.303, 0.270]          # black box, top 27 cm (markers 35-39)
