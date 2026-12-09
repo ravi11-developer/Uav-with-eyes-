@@ -1,0 +1,10 @@
+# SITL only (load AFTER params_pushpak.parm). The SITL quad has GPS but no optical flow, so horizontal
+# position comes from GPS in simulation. Height stays on the baro and the range finder is never a height
+# source, exactly like the real drone.
+GPS1_TYPE 1
+FLOW_TYPE 0
+EK3_SRC1_POSXY 3
+EK3_SRC1_VELXY 3
+EK3_SRC1_VELZ 0
+# SITL X quad hover throttle (copter.parm default; the real-drone guess is 0.45)
+MOT_THST_HOVER 0.39

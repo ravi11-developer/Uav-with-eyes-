@@ -1,0 +1,36 @@
+# ArUco marker map of the REAL course (no-mocap setup): X, Y of each marker's centre, metres, course frame.
+# x = along the course (the printed arrows), y = + to the right, origin = the START MARK under the drone centre
+# (arm the drone there, facing the course). These are PLACEHOLDERS (one marker every 10 cm on the centre line):
+# after gluing, measure every marker with a tape measure (+-5 mm) and replace the numbers. Heights are NOT
+# needed (the camera measures them). flight/marker_position.py reads this file.
+markers:
+  - {id: 0, x: 0.150, y: 0.000}
+  - {id: 1, x: 0.250, y: 0.000}
+  - {id: 2, x: 0.350, y: 0.000}
+  - {id: 3, x: 0.450, y: 0.000}
+  - {id: 4, x: 0.550, y: 0.000}
+  - {id: 5, x: 0.650, y: 0.000}
+  - {id: 6, x: 0.750, y: 0.000}
+  - {id: 7, x: 0.850, y: 0.000}
+  - {id: 8, x: 0.950, y: 0.000}
+  - {id: 9, x: 1.050, y: 0.000}
+  - {id: 10, x: 1.150, y: 0.000}
+  - {id: 11, x: 1.250, y: 0.000}
+  - {id: 12, x: 1.350, y: 0.000}
+  - {id: 13, x: 1.450, y: 0.000}
+  - {id: 14, x: 1.550, y: 0.000}
+  - {id: 15, x: 1.650, y: 0.000}
+  - {id: 16, x: 1.750, y: 0.000}
+  - {id: 17, x: 1.850, y: 0.000}
+  - {id: 18, x: 1.950, y: 0.000}
+  - {id: 19, x: 2.050, y: 0.000}
+  - {id: 20, x: 2.150, y: 0.000}
+  - {id: 21, x: 2.250, y: 0.000}
+  - {id: 22, x: 2.350, y: 0.000}
+  - {id: 23, x: 2.450, y: 0.000}
+  - {id: 24, x: 2.550, y: 0.000}
+  - {id: 25, x: 2.650, y: 0.000}
+  - {id: 26, x: 2.750, y: 0.000}
+  - {id: 27, x: 2.850, y: 0.000}
+  - {id: 28, x: 2.950, y: 0.000}
+  - {id: 29, x: 3.050, y: 0.000}

@@ -1,0 +1,21 @@
+# ArUco markers on the line: id and the spot of the CENTRE of its black square, metres, course frame.
+# x = along the line (the printed arrows point this way), y = + LEFT of the line's centre, z = height of the surface
+# (0 = floor). Origin = the START MARK: the drone's centre sits on it before take-off, facing +x.
+#
+# 2026-12-03: the cardboard board: markers 0-6 in one row, ~10 cm apart (from a photo; 2->3 looked ~9 cm, at the
+# box's fold), tops pointing to 6. +x = towards 6. Start mark 15 cm before marker 0's centre, on the markers' centre
+# line (same layout as markers_hover_strip.yaml: on the floor 4 markers usable, hovering 6).
+# MEASURE each x with a tape from the start mark. z = the cardboard's thickness if the drone stands on the floor
+# beside it (measure; 0 = drone and markers at the same level).
+# Hover only: flights must stay before x = last marker - 50 cm = 0.25 m.
+# Use with:  line_nav.py --map line/markers_box.yaml ...
+markers:
+  - {id: 0, x: 0.150, y: 0.000, z: 0.000}
+  - {id: 1, x: 0.250, y: 0.000, z: 0.000}
+  - {id: 2, x: 0.350, y: 0.000, z: 0.000}
+  - {id: 3, x: 0.450, y: 0.000, z: 0.000}
+  - {id: 4, x: 0.550, y: 0.000, z: 0.000}
+  - {id: 5, x: 0.650, y: 0.000, z: 0.000}
+  - {id: 6, x: 0.750, y: 0.000, z: 0.000}
+  - {id: 7, x: 0.850, y: 0.000, z: 0.000}   # 2026-12-04 added, 10 cm after 6
+  - {id: 8, x: 0.950, y: 0.000, z: 0.000}   # 2026-12-04 added, 10 cm after 7

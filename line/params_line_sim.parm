@@ -1,0 +1,2 @@
+# SITL only, loaded after line/params_line.parm by line/sim_line.sh: the simulated X quad hovers at 0.39.
+MOT_THST_HOVER 0.39

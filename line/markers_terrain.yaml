@@ -1,0 +1,97 @@
+# Terrain course (2026-12-04): 4 boxes in a row, markers on their tops. Course frame, metres:
+# x = along the line, from the START (drone centre, on the 6 cm start platform) towards the tall box; y = + LEFT; z = height of the
+# surface the marker lies on, above the FLOOR (not the platform).
+#
+# x / y measured from two top-view photos (docs/terrain/), scale = the 76 mm black squares, +-1 cm. START = 15 cm
+# before marker 0. Order from the start: 0..6 (long box; re-laid 2026-12-04 so the ids run forward), 7 8 (orange),
+# 9 10 11 (middle), 12 13 (tall), then 14..27 on a green strip on the floor after the tall box, then 28 29 (floor),
+# 30-34 ramp up, 35-39 black box (27 cm), 40-44 ramp down, 45-49 floor.
+# Box tops: long 6 cm, orange 12, middle 28.5, tall 28.5 (user, 2026-12-05; 12-04 12:30: 27 / 35; tape 12-04 morning: 25 / 32).
+# Use with:  line_nav.py --map line/markers_terrain.yaml ...
+markers:
+  # long box (x 6.4 .. 79.0 cm), top 6 cm (tape)
+  - {id: 0,  x: 0.150, y: 0.000, z: 0.060}
+  - {id: 1,  x: 0.250, y: 0.000, z: 0.060}
+  - {id: 2,  x: 0.350, y: 0.000, z: 0.060}
+  - {id: 3,  x: 0.453, y: 0.000, z: 0.060}
+  - {id: 4,  x: 0.544, y: 0.000, z: 0.060}
+  - {id: 5,  x: 0.644, y: 0.000, z: 0.060}
+  - {id: 6,  x: 0.745, y: 0.000, z: 0.060}
+  # orange box (x 79.6 .. 99.9 cm), top 12 cm
+  - {id: 7,  x: 0.856, y: 0.000, z: 0.120}
+  - {id: 8,  x: 0.949, y: 0.000, z: 0.120}
+  # middle box (x 100.6 .. 135.3 cm), top 28.5 cm (2026-12-05, user; was 27, tape 25)
+  - {id: 9,  x: 1.063, y: 0.000, z: 0.285}
+  - {id: 10, x: 1.161, y: 0.000, z: 0.285}
+  - {id: 11, x: 1.260, y: 0.000, z: 0.285}
+  # tall box (x 135.6 .. 160.5 cm), top 28.5 cm (2026-12-05, user; was 35, tape 32)
+  - {id: 12, x: 1.420, y: 0.000, z: 0.285}
+  - {id: 13, x: 1.519, y: 0.000, z: 0.285}
+  # floor strip after the tall box (green paper, added 2026-12-04 ~10:10), on the FLOOR (z 0). Measured by OpenCV from
+  # one top-view phone photo (bundle adjustment of all 15 markers: focal length, camera pose, marker poses; 76 mm
+  # squares = scale, tall box top 32 cm = depth; reprojection rms 0.6 px). Relative to marker 13: x +-0.7 cm,
+  # [12:30: tall box is 35 cm, not 32 -> all shifted x +0.45 cm, y +1.0 cm from the fit's measured sensitivity]
+  # y +-2 cm (sideways tilt of the photo is weakly known). Strip straight to 0.26 cm, within 0.9 deg of marker 13's
+  # edges, mean pitch 9.9 cm. Tape check worth doing: marker 13 -> 14 centres = 14.8 cm.
+  - {id: 14, x: 1.671, y: -0.010, z: 0.000}
+  - {id: 15, x: 1.769, y: -0.009, z: 0.000}
+  - {id: 16, x: 1.871, y: -0.009, z: 0.000}
+  - {id: 17, x: 1.972, y: -0.007, z: 0.000}
+  - {id: 18, x: 2.072, y: -0.004, z: 0.000}
+  - {id: 19, x: 2.169, y: -0.003, z: 0.000}
+  - {id: 20, x: 2.267, y: -0.001, z: 0.000}
+  - {id: 21, x: 2.367, y: -0.004, z: 0.000}
+  - {id: 22, x: 2.465, y: -0.006, z: 0.000}
+  - {id: 23, x: 2.560, y: -0.009, z: 0.000}
+  - {id: 24, x: 2.661, y: -0.008, z: 0.000}
+  - {id: 25, x: 2.766, y: -0.007, z: 0.000}
+  - {id: 26, x: 2.868, y: -0.007, z: 0.000}
+  - {id: 27, x: 2.964, y: -0.009, z: 0.000}
+  # ---- ramp extension after the green strip (2026-12-04 ~16:50). x / y from three overlapping phone photos
+  # (docs/ramp_measure/: one bundle adjustment, markers 26/27 fixed at their map spots, 76 mm squares, box top
+  # 27 cm and both ramps 0 -> 27 cm given by the user; reprojection rms 1.1 px). x +-1 cm near 27 growing to
+  # ~+-3 cm at 49; y +-2-3 cm (the extension bends ~2 deg left). Marker 50 (not in DICT_4X4_50): removed.
+  # blue paper on the floor
+  - {id: 28, x: 3.082, y: -0.003, z: 0.000}
+  - {id: 29, x: 3.181, y: -0.002, z: 0.000}
+  # cardboard ramp UP, 30.7 deg (slope taken from the terrain)
+  - {id: 30, x: 3.292, y: 0.018, z: 0.024}
+  - {id: 31, x: 3.382, y: 0.019, z: 0.077}
+  - {id: 32, x: 3.472, y: 0.024, z: 0.130}
+  - {id: 33, x: 3.560, y: 0.025, z: 0.182}
+  - {id: 34, x: 3.657, y: 0.027, z: 0.240}
+  # black box top, 27 cm
+  - {id: 35, x: 3.780, y: 0.035, z: 0.270}
+  - {id: 36, x: 3.893, y: 0.039, z: 0.270}
+  - {id: 37, x: 4.002, y: 0.044, z: 0.270}
+  - {id: 38, x: 4.107, y: 0.050, z: 0.270}
+  - {id: 39, x: 4.206, y: 0.053, z: 0.270}
+  # cardboard ramp DOWN, 28.3 deg (slope taken from the terrain)
+  - {id: 40, x: 4.350, y: 0.056, z: 0.244}
+  - {id: 41, x: 4.446, y: 0.057, z: 0.193}
+  - {id: 42, x: 4.543, y: 0.056, z: 0.141}
+  - {id: 43, x: 4.641, y: 0.054, z: 0.088}
+  - {id: 44, x: 4.739, y: 0.061, z: 0.035}
+  # blue paper on the floor
+  - {id: 45, x: 4.854, y: 0.078, z: 0.000}
+  - {id: 46, x: 4.958, y: 0.082, z: 0.000}
+  - {id: 47, x: 5.063, y: 0.085, z: 0.000}
+  - {id: 48, x: 5.170, y: 0.089, z: 0.000}
+  - {id: 49, x: 5.276, y: 0.091, z: 0.000}
+
+# Surface under the course (line/terrain.py, constant-clearance height profile): [x_start, x_end, height], metres.
+# Anything not listed = the floor (0). The drone's start spot must be on a listed surface or the floor.
+terrain:
+  - [-0.300, 0.064, 0.200]  # START STAND (2026-12-04 08:20: legs removed, lens only 5 cm above the drone bottom ->
+                            # on the 6 cm platform the markers were too oblique; was 0.060). Drone at x ~ -8.
+                            # 12:00: 0.230 -> 0.200: every check today read the drone at 19.7-22 cm on it, never
+                            # 23 (tape value). If vision reads low everywhere instead, the drone flies ~3 cm higher.
+  - [0.064, 0.790, 0.060]   # long box, top 6 cm
+  - [0.796, 0.999, 0.120]   # orange
+  - [1.006, 1.353, 0.285]   # middle (28.5 cm, 2026-12-05; was 27)
+  - [1.356, 1.605, 0.285]   # tall (28.5 cm, 2026-12-05; was 35)
+  # after the tall box: the FLOOR (0) under the green strip (markers 14..27, x 1.667 .. 2.959) - not listed = floor
+  - [3.253, 3.708, 0.000, 0.270]   # ramp UP 30.7 deg (cardboard, markers 30-34)
+  - [3.708, 4.303, 0.270]          # black box, top 27 cm (markers 35-39)
+  - [4.303, 4.804, 0.270, 0.000]   # ramp DOWN 28.3 deg (cardboard, markers 40-44)
+  # after the ramp down: the floor again (blue paper, markers 45-49)

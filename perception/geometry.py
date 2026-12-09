@@ -38,3 +38,47 @@ def camera_offset(cfg: dict, roll: float = 0.0, pitch: float = 0.0) -> np.ndarra
 
 def focal_px(cfg: dict, width: int) -> float:
     return (width / 2) / math.tan(math.radians(cfg["drone"]["stereo"]["hfov_deg"] / 2))
+
+
+# ---- single camera (ArUco setup, cfg["drone"]["mono_camera"]) ----
+
+def mono_camera_rotation(cam: dict, roll: float = 0.0, pitch: float = 0.0) -> np.ndarray:
+    """Columns = sensor x (u), y (v), optical z axes in the level FLU frame. Portrait: the board is turned
+    90 deg about the optical axis, so the sensor's long side (u) runs along the course."""
+    R = camera_rotation(cam["tilt_deg"])              # camera axes in a camera-forward body frame
+    if cam.get("portrait", False):
+        x, y, z = R[:, 0], R[:, 1], R[:, 2]
+        R = np.column_stack([y, -x, z])           # still right-handed: y x (-x) = z
+    # Mount roll: the camera turned in its bracket about its own looking direction (+ = its right side down).
+    # Measured with line_nav.py --check: the "IMU-camera tilt roll" difference.
+    mount_roll = math.radians(cam.get("mount_roll_deg", 0.0))
+    R = _mount_yaw(cam) @ attitude_matrix(mount_roll, 0.0) @ R
+    return attitude_matrix(roll, pitch) @ R
+
+
+def _mount_yaw(cam: dict) -> np.ndarray:
+    """Which way the camera looks, about the body's z axis (+ = to the left): 0 = out of the Pixhawk's nose,
+    180 = out of its tail. The body frame is always the Pixhawk's (its arrow = body +x)."""
+    a = math.radians(cam.get("mount_yaw_deg", 0.0))
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def mono_camera_offset(cam: dict, roll: float = 0.0, pitch: float = 0.0) -> np.ndarray:
+    """Optical centre in the level frame (origin: gear bottom below the drone centre).
+    offset_ahead_of_centre_m is measured along the camera's looking direction (turned by mount_yaw_deg)."""
+    body = _mount_yaw(cam) @ np.array([cam["offset_ahead_of_centre_m"], 0.0, cam["height_above_gear_bottom_m"]])
+    return attitude_matrix(roll, pitch) @ body
+
+
+def mono_image_size(cam: dict) -> tuple[int, int]:
+    """(width, height) of the working image, sensor orientation (long side = width)."""
+    w = int(cam["working_width"])
+    return w, int(round(cam["sensor_height"] * w / cam["sensor_width"]))
+
+
+def mono_K(cam: dict) -> np.ndarray:
+    """Ideal pinhole matrix at the working size (the real one comes from perception.calibration)."""
+    w, h = mono_image_size(cam)
+    f = (w / 2) / math.tan(math.radians(cam["hfov_long_deg"] / 2))
+    return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])

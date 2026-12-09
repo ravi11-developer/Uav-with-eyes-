@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pushpak Vimaan wiring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a bench sheet for the person holding the screwdriver
+   IDEA   the wiring schematic taped inside a drone toolbox: real wire colours, every pin named
+   PICTURE the full power + signal schematic, then one motor drawn pin by pin
+   COLOUR white, ink, concrete planes for parts; wire colours red/black/yellow/blue; safety yellow marks the fault list
+   TYPE   Hanken Grotesk 700 + 400
+   LAYOUT title across the top, schematic full width beneath; details in two columns, stacking under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#121212,#ececea);--mute:light-dark(#5d5d58,#a8a8a2);--box:light-dark(#e4e4e0,#2d2d2a);--edge:light-dark(#b9b9b3,#4a4a46);--red:light-dark(#d4231b,#ff5a4f);--gnd:light-dark(#121212,#bdbdb8);--sig:light-dark(#d99a00,#ffc928);--data:light-dark(#1f63c9,#6aa2ff);--phase:light-dark(#7d7d77,#8f8f89);--warn:#ffe600}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:17px;color:var(--mute);max-width:72ch}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+.big{min-width:860px}
+svg text{fill:currentColor;font-family:"Hanken Grotesk",system-ui,sans-serif;font-size:13px}
+svg .t{font-weight:700;font-size:15px}
+svg .s{font-size:11.5px;fill:var(--mute)}
+svg .part{fill:var(--box);stroke:var(--edge);stroke-width:1.5}
+svg .fc{fill:var(--box);stroke:var(--ink);stroke-width:2}
+svg .w{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+svg .r{stroke:var(--red)} svg .g{stroke:var(--gnd)} svg .y{stroke:var(--sig)} svg .b{stroke:var(--data)} svg .p{stroke:var(--phase)}
+svg .pin{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+svg .hot{fill:var(--sig);stroke:var(--ink);stroke-width:1.2}
+svg .dim{opacity:.45}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+.panel{border-top:2px solid var(--ink);padding-top:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--edge);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td b{white-space:nowrap}
+.alarm{background:var(--warn);color:#121212}
+.alarm h2,.alarm p{color:#121212}
+.alarm .lede{color:#33322a}
+ol.fix{margin:0;padding-left:1.3em;display:grid;gap:12px;max-width:78ch}
+ol.fix li{padding-left:4px}
+ol.fix b{font-weight:700}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px 24px;margin:18px 0 22px}
+.facts div{border-top:2px solid #121212;padding-top:6px}
+.facts strong{display:block;font-size:26px;line-height:1.1;white-space:nowrap}
+.facts span{font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:12px 0 4px}
+.key i{display:inline-block;width:26px;height:4px;vertical-align:middle;margin-right:7px;border-radius:2px}
+code{font-size:14px;overflow-wrap:anywhere}
+.foot{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--edge)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none;width:7.5em}}
+</style>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:12px">
+<div class="wrap">
+<h1>Pushpak Vimaan wiring: battery to rotor</h1>
+<p class="lede">Every connection on the 450 quad with the Pixhawk 2.4.8 (Radiolink V3.0), 30 A ESCs, 2212 1000 KV motors and the FS-iA6B receiver. Taken from <code>docs/wiring.md</code>. Drawn as a schematic: port positions on the real board differ.</p>
+<div class="key">
+<span><i style="background:var(--red)"></i>battery + (12 V)</span>
+<span><i style="background:var(--gnd)"></i>ground −</span>
+<span><i style="background:var(--sig)"></i>PWM / PPM signal</span>
+<span><i style="background:var(--data)"></i>data / sense cable</span>
+<span><i style="background:var(--phase)"></i>motor phase wires</span>
+</div>
+</div>
+</header>
+
+<section class="band" style="padding-top:8px">
+<div class="wrap">
+<figure>
+<div class="scroll">
+<svg class="big" viewBox="0 0 1150 610" role="img" aria-label="Schematic: battery to power module, power module to Pixhawk POWER port and to the power distribution board; PDB powers four ESCs; Pixhawk MAIN OUT 1 to 4 send signal to ESCs 1 to 4; each ESC drives one motor with three phase wires; receiver PPM to RC IN; Pi on TELEM2.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+</defs>
+
+<!-- battery and power module -->
+<rect class="part" x="30" y="30" width="170" height="90" rx="6"/>
+<text class="t" x="44" y="58">3S LiPo battery</text>
+<text x="44" y="80">3300 mAh, XT60</text>
+<text class="s" x="44" y="100">11.1–12.6 V (12.22 V today)</text>
+<path class="w r" d="M200,62 H250"/><path class="w g" d="M200,84 H250"/>
+<rect class="part" x="250" y="30" width="170" height="90" rx="6"/>
+<text class="t" x="264" y="58">Power module</text>
+<text x="264" y="80">XT60 in / XT60 out</text>
+<text class="s" x="264" y="100">measures volts + amps</text>
+<path class="w b" d="M420,75 H480"/>
+<text class="s" x="424" y="68">6-pin</text>
+
+<!-- PM output down to PDB -->
+<path class="w r" d="M268,120 V560"/><path class="w g" d="M284,120 V560"/>
+<text class="s" x="292" y="150">XT60 out</text>
+
+<!-- Pixhawk -->
+<rect class="fc" x="480" y="20" width="350" height="252" rx="10"/>
+<text class="t" x="500" y="48">Pixhawk 2.4.8</text>
+<text class="s" x="500" y="66">ArduCopter 4.7.3, quad X</text>
+<text x="490" y="80">POWER</text>
+<text x="822" y="64" text-anchor="end">TELEM2</text>
+<text x="822" y="100" text-anchor="end">TELEM1 (free)</text>
+<text x="822" y="136" text-anchor="end">USB</text>
+<text x="822" y="172" text-anchor="end">SWITCH · BUZZER</text>
+
+<!-- servo rail -->
+<rect x="490" y="196" width="330" height="66" rx="4" fill="var(--bg)" stroke="var(--edge)"/>
+<text class="s" x="500" y="210" text-anchor="middle">RC</text>
+<text class="s" x="520" y="210" text-anchor="middle">SB</text>
+<text class="s" x="615" y="210" text-anchor="middle">MAIN OUT 1–8</text>
+<text class="s" x="760" y="210" text-anchor="middle">AUX 1–6</text>
+<g id="rail"></g>
+<text class="s" x="824" y="226">S</text><text class="s" x="824" y="242">+</text><text class="s" x="824" y="258">−</text>
+
+<!-- right side: Pi, laptop, switch -->
+<path class="w b" d="M830,60 H900"/>
+<rect class="part" x="900" y="30" width="220" height="56" rx="6"/>
+<text class="t" x="914" y="54">Raspberry Pi 4</text>
+<text class="s" x="914" y="74">GPIO14/15 · pins 8/10 · GND 14</text>
+<path class="w b" d="M830,132 H900"/>
+<rect class="part" x="900" y="110" width="220" height="44" rx="6"/>
+<text x="914" y="137">Laptop (QGC) · bench only</text>
+<path class="w g" d="M830,168 H900"/>
+<rect class="part" x="900" y="168" width="220" height="44" rx="6"/>
+<text x="914" y="195">Safety switch, buzzer (kit)</text>
+
+<!-- receiver -->
+<rect class="part" x="300" y="176" width="150" height="80" rx="6"/>
+<text class="t" x="314" y="202">FS-iA6B receiver</text>
+<text x="314" y="222">PPM/CH1 port</text>
+<text class="s" x="314" y="242">TX: Output mode PPM</text>
+<path class="w y" d="M450,236 H468 V290 H500 V262"/>
+
+<!-- MAIN OUT to ESC signal -->
+<g id="sig"></g>
+
+<!-- ESCs, motors, power -->
+<g id="escs"></g>
+
+<!-- PDB -->
+<rect class="fc" x="250" y="560" width="870" height="34" rx="4"/>
+<text class="t" x="300" y="582">Power distribution board (frame PDB pads): battery voltage to all 4 ESCs</text>
+
+<!-- legend area: UBEC -->
+<rect class="part" x="30" y="460" width="190" height="80" rx="6"/>
+<text class="t" x="44" y="486">UBEC 5 V 5 A</text>
+<text class="s" x="44" y="506">→ Pi pins 2+4 (5 V)</text>
+<text class="s" x="44" y="524">→ Pi pins 6+9 (GND)</text>
+<path class="w r" d="M120,540 V577 H250"/>
+<text class="s" x="30" y="160">Battery current path:</text>
+<text class="s" x="30" y="178">battery → power module</text>
+<text class="s" x="30" y="196">→ PDB → each ESC.</text>
+<text class="s" x="30" y="222">The 6-pin cable only</text>
+<text class="s" x="30" y="240">powers the Pixhawk.</text>
+<text class="s" x="30" y="266">An ESC that does not</text>
+<text class="s" x="30" y="284">beep has no battery</text>
+<text class="s" x="30" y="302">power at its red/black.</text>
+</svg>
+</div>
+<figcaption>The ESCs get power from the battery through the PDB, and only a control signal from the Pixhawk. If the battery voltage does not reach an ESC, the Pixhawk can send any signal and that motor will not move.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alarm">
+<div class="wrap">
+<h2>Today (6 Dec): no motor spins. What the checks showed</h2>
+<div class="facts">
+<div><strong>12.22 V</strong><span>battery at the power module</span></div>
+<div><strong>2 of 4</strong><span>ESCs beep at power-up</span></div>
+<div><strong>Accepted</strong><span>motor test at 1080, 1100, 1140 µs</span></div>
+<div><strong>0 of 4</strong><span>motors moved</span></div>
+</div>
+<p class="lede">The Pixhawk accepts the command and its outputs work, so the fault is between MAIN OUT and the motors, or the test signal is still below the start point. Battery unplugged for every wiring check.</p>
+<ol class="fix">
+<li><b>Two silent ESCs have no battery power.</b> Follow their thick red/black leads to the PDB pads: cracked solder joint, loose bullet, lead pulled out. With the battery in, a meter across each ESC's red/black input must read about 12 V.</li>
+<li><b>Signal plugs on the rail.</b> All four in <b>MAIN OUT 1–4</b> (not SB, not AUX), signal wire on the <b>top row</b>, brown/black on the bottom, pushed fully down.</li>
+<li><b>A beeping ESC that keeps beeping slowly</b> every 1–2 s after its tune has power but no signal: recheck its plug (step 2).</li>
+<li><b>1140 µs may still be below the start point.</b> Idle when armed is <code>MOT_SPIN_ARM</code> 15% = 1150 µs, so ESCs calibrated to 1000–2000 µs may need about 1150–1200 µs to start. Retest at 1200 µs, frame held down: <code>.venv/bin/python tools/motor_test.py --pwm 1200 --seconds 2</code></li>
+<li><b>Ground reference.</b> The ESC plug's black/brown wire must reach the rail's − row: without a common ground the ESC cannot read the signal.</li>
+<li><b>Receiver:</b> "PreArm: RC not found". It does not stop the motor test, but is needed to fly (see the receiver drawing below).</li>
+</ol>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap grid">
+<div class="panel">
+<h2>One motor, pin by pin</h2>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 640 330" style="min-width:520px" role="img" aria-label="One motor chain: MAIN OUT n pins S, plus, minus to the ESC servo plug with the red wire cut; ESC battery leads to PDB; three phase wires to the motor.">
+<rect class="fc" x="20" y="40" width="130" height="150" rx="8"/>
+<text class="t" x="34" y="66">Pixhawk</text>
+<text class="s" x="34" y="84">MAIN OUT n</text>
+<circle class="hot" cx="120" cy="110" r="7"/><circle class="pin" cx="120" cy="140" r="7"/><circle class="pin" cx="120" cy="170" r="7"/>
+<text x="40" y="115">S signal</text><text x="40" y="145">+ 5 V</text><text x="40" y="175">− GND</text>
+<path class="w y" d="M127,110 H300"/>
+<path class="w r" d="M127,140 H200" stroke-dasharray="6 5"/>
+<path d="M200,128 l14,24 M214,128 l-14,24" stroke="var(--red)" stroke-width="2.5"/>
+<text class="s" x="222" y="137">red cut or insulated</text>
+<text class="s" x="222" y="153">(ESC BEC not used)</text>
+<path class="w g" d="M127,170 H300"/>
+<text class="s" x="170" y="102">white / yellow</text>
+<text class="s" x="170" y="190">black / brown</text>
+<rect class="part" x="300" y="90" width="120" height="100" rx="8"/>
+<text class="t" x="314" y="118">ESC n</text>
+<text x="314" y="138">30 A</text>
+<text class="s" x="314" y="158">beeps at power-up</text>
+<path class="w r" d="M340,190 V280"/><path class="w g" d="M372,190 V280"/>
+<rect class="fc" x="290" y="280" width="340" height="30" rx="4"/>
+<text x="302" y="300">PDB pads: red to +, black to −</text>
+<path class="w p" d="M420,112 H500"/><path class="w p" d="M420,140 H500"/><path class="w p" d="M420,168 H500"/>
+<text class="s" x="426" y="102">3 bullet wires</text>
+<text class="s" x="426" y="190">any order</text>
+<circle class="part" cx="560" cy="140" r="58"/>
+<circle cx="560" cy="140" r="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="t" x="560" y="96" text-anchor="middle">Motor n</text>
+<text class="s" x="560" y="176" text-anchor="middle">2212 1000 KV</text>
+<text class="s" x="560" y="230" text-anchor="middle">swap any 2 wires</text>
+<text class="s" x="560" y="246" text-anchor="middle">to reverse spin</text>
+</svg>
+</div>
+<figcaption>Signal wire to the top (S) pin. The middle pin carries no power to the ESCs: they run from the battery.</figcaption>
+</figure>
+</div>
+
+<div class="panel">
+<h2>Motor order, seen from above</h2>
+<figure>
+<svg viewBox="0 0 360 340" role="img" aria-label="Quad X from above: motor 1 front right CCW, motor 2 rear left CCW, motor 3 front left CW, motor 4 rear right CW.">
+<path d="M180,40 l-12,20 h24 z" fill="currentColor"/>
+<text x="180" y="30" text-anchor="middle" class="t">front</text>
+<path d="M90,90 L270,270 M270,90 L90,270" stroke="var(--edge)" stroke-width="10" stroke-linecap="round"/>
+<rect class="fc" x="150" y="150" width="60" height="60" rx="8"/>
+<g id="quad"></g>
+</svg>
+<figcaption>Motor number = MAIN OUT number. CCW props on 1 and 2, CW props on 3 and 4.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap grid">
+<div class="panel">
+<h2>Every Pixhawk connection</h2>
+<table class="stack">
+<thead><tr><th>Port</th><th>Connects to</th><th>Pins / notes</th></tr></thead>
+<tbody>
+<tr><td data-l="Port"><b>POWER</b></td><td data-l="To">Power module 6-pin</td><td data-l="Notes">Powers the Pixhawk only; <code>BATT_MONITOR 4</code></td></tr>
+<tr><td data-l="Port"><b>MAIN OUT 1–4</b></td><td data-l="To">ESC 1–4 signal plugs</td><td data-l="Notes">Signal top, ground bottom, red removed</td></tr>
+<tr><td data-l="Port"><b>RC IN</b></td><td data-l="To">FS-iA6B PPM/CH1</td><td data-l="Notes">Signal, 5 V, GND; Pixhawk powers the receiver</td></tr>
+<tr><td data-l="Port"><b>TELEM2</b></td><td data-l="To">Pi 4 UART0</td><td data-l="Notes">pin 2 TX → Pi pin 10; pin 3 RX ← Pi pin 8; pin 6 GND ↔ Pi pin 14; pin 1 (5 V) unconnected; 921600</td></tr>
+<tr><td data-l="Port"><b>TELEM1</b></td><td data-l="To">free</td><td data-l="Notes">optional SiK radio</td></tr>
+<tr><td data-l="Port"><b>SWITCH</b></td><td data-l="To">safety switch</td><td data-l="Notes"><code>BRD_SAFETY_DEFLT 0</code>: not needed at boot</td></tr>
+<tr><td data-l="Port"><b>BUZZER</b></td><td data-l="To">buzzer</td><td data-l="Notes"></td></tr>
+<tr><td data-l="Port"><b>USB</b></td><td data-l="To">laptop</td><td data-l="Notes">bench only; cannot power the ESCs</td></tr>
+<tr><td data-l="Port"><b>SB, AUX 1–6</b></td><td data-l="To">nothing</td><td data-l="Notes">leave empty</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="panel">
+<h2>Receiver to RC IN</h2>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 440 250" style="min-width:360px" role="img" aria-label="FS-iA6B port row: B/VCC, CH6 to CH2, PPM/CH1; only PPM/CH1 is wired to the Pixhawk RC IN.">
+<rect class="part" x="20" y="20" width="370" height="130" rx="8"/>
+<text class="t" x="34" y="44">FS-iA6B (port end)</text>
+<g id="rx"></g>
+<path class="w y" d="M355,96 H420 V190"/>
+<path class="w r" d="M355,112 H408 V190"/>
+<path class="w g" d="M355,128 H396 V190"/>
+<rect class="fc" x="200" y="190" width="230" height="50" rx="6"/>
+<text class="t" x="214" y="212">Pixhawk RC IN</text>
+<text class="s" x="214" y="230">S to S · + to + · − to −</text>
+</svg>
+</div>
+<figcaption>Only PPM/CH1 is used. Check the − / + / S marks on the receiver case; the middle pin is always +. CH5 = SwA is the motor kill switch, CH6 = SwC the flight mode.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<footer class="band" style="padding-top:0">
+<div class="wrap foot">Source: <code>docs/wiring.md</code>, <code>docs/assembly_guide.md</code>, parameter backup 2026-12-05 18:29, bench checks on 2026-12-06. Props are mounted: any motor test is a live test, frame held down, battery plug within reach.</div>
+</footer>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const add=(id,html)=>{document.getElementById(id).insertAdjacentHTML('beforeend',html)};
+// servo rail: RC, SB, MAIN 1-8, AUX 1-6
+const cols=[500,520];for(let i=0;i<8;i++)cols.push(545+20*i);for(let i=0;i<6;i++)cols.push(710+20*i);
+add('rail',cols.map((x,i)=>{const used=i===0||(i>=2&&i<=5);return [220,236,252].map((y,r)=>`<circle class="${used&&r===0?'hot':'pin'}${used?'':' dim'}" cx="${x}" cy="${y}" r="4.5"/>`).join('')}).join(''));
+// signal routes MAIN OUT 1-4 to ESC tops, no crossings
+const escX=[320,525,730,935],pinX=[545,565,585,605],lvl=[320,360,340,320];
+add('sig',pinX.map((p,i)=>{const t=escX[i]+55;return `<path class="w y" d="M${p},262 V${lvl[i]} H${t} V390"/><text class="s" x="${t+6}" y="384">MAIN ${i+1}</text>`}).join(''));
+const M=[['front-right','CCW'],['rear-left','CCW'],['front-left','CW'],['rear-right','CW']];
+add('escs',escX.map((x,i)=>`
+<rect class="part" x="${x}" y="390" width="110" height="90" rx="6"/>
+<text class="t" x="${x+12}" y="416">ESC ${i+1}</text>
+<text x="${x+12}" y="436">30 A</text>
+<path class="w r" d="M${x+40},480 V560"/><path class="w g" d="M${x+70},480 V560"/>
+<path class="w p" d="M${x+110},418 H${x+152}"/><path class="w p" d="M${x+110},435 H${x+150}"/><path class="w p" d="M${x+110},452 H${x+152}"/>
+<circle class="part" cx="${x+180}" cy="435" r="30"/>
+<text class="t" x="${x+180}" y="440" text-anchor="middle">M${i+1}</text>
+<text class="s" x="${x+180}" y="484" text-anchor="middle">${M[i][0]}</text>
+<text class="s" x="${x+180}" y="500" text-anchor="middle">${M[i][1]}</text>`).join(''));
+// quad view
+const Q=[[270,90,1,'CCW'],[90,270,2,'CCW'],[90,90,3,'CW'],[270,270,4,'CW']];
+add('quad',Q.map(([x,y,n,d])=>{const ccw=d==='CCW';const a=ccw?`M${x+14},${y-30} A33,33 0 1 0 ${x+30},${y-14}`:`M${x-14},${y-30} A33,33 0 1 1 ${x-30},${y-14}`;
+return `<circle class="part" cx="${x}" cy="${y}" r="44"/><path d="${a}" fill="none" stroke="${ccw?'var(--data)':'var(--red)'}" stroke-width="3" marker-end="url(#ar)"/>
+<text class="t" x="${x}" y="${y-2}" text-anchor="middle">M${n}</text><text class="s" x="${x}" y="${y+16}" text-anchor="middle">${d}</text>`}).join(''));
+// receiver ports
+const P=['B/VCC','CH6','CH5','CH4','CH3','CH2','PPM/CH1'];
+add('rx',P.map((n,i)=>{const x=56+i*49,used=i===6;return `<text class="s" x="${x}" y="78" text-anchor="middle">${n}</text>`+[96,112,128].map((y,r)=>`<circle class="${used&&r===0?'hot':'pin'}${used?'':' dim'}" cx="${x}" cy="${y}" r="5"/>`).join('')}).join(''));
+}
+</script>
+</body>
+</html>

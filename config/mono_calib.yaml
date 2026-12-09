@@ -1,0 +1,29 @@
+image_size:
+- 1280
+- 800
+rms_px: 1.047562473688649
+n_views: 27
+square_m: 0.035
+K:
+- - 681.7900005385148
+  - 0.0
+  - 625.8444719517555
+- - 0.0
+  - 642.7613336794709
+  - 440.4635533335715
+- - 0.0
+  - 0.0
+  - 1.0
+D:
+- -0.39874172265684144
+- 0.12699679059609562
+- -0.007559261923412237
+- -0.011395275928148785
+- 0.24988410252282603
+rotate_180: true
+note: 'INTERIM (2026-12-03): standard 5-coefficient model, 5x7/35 mm board flat on
+  the table, camera tilt 45 deg, images calib_imgs/mono_5x7_v3. Single board orientation
+  and only the image centre (x 326-703 px) covered: checked only for the drone on
+  the floor (height 10.4 cm, tilt 45.0 deg vs 10.5 cm / 45 set). Validate at hover
+  heights (drone on 10 / 20 cm boxes) and near the image edges before flight. Previous
+  calibration: config/mono_calib_old_2026-12-03.yaml'

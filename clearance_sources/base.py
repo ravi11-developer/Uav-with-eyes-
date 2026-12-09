@@ -1,6 +1,6 @@
 """Shared contract between the perception side (B) and the flight side (A).
 
-Units are SI. Frames: body FRD, world NED (PX4 local), camera OpenCV.
+Units are SI. Frames: body FRD, world NED (autopilot local frame), camera OpenCV.
 Clearance is positive: vertical distance from the bottom of the landing gear
 to the surface directly below.
 """
@@ -62,17 +62,18 @@ def load_config(mode: str | None = None, config_dir: Path = CONFIG_DIR) -> dict:
         raise ValueError(f"unknown mode {mode!r}; choose from {list(modes['modes'])}")
     cfg = _deep_merge(modes.get("common", {}), modes["modes"][mode])
     cfg.update(mode=mode, clearance_source=modes["clearance_source"],
-               camera_source=modes["camera_source"], drone=drone)
+               camera_source=modes["camera_source"], position_source=modes.get("position_source", "gps"),
+               drone=drone)
     return cfg
 
 
 def make_source(cfg: dict, **kwargs) -> ClearanceSource:
-    """Build the clearance source named by cfg['clearance_source'] (fake | vision)."""
+    """Build the clearance source named by cfg['clearance_source'] (fake | aruco)."""
     kind = cfg["clearance_source"]
     if kind == "fake":
         from .fake_terrain import FakeTerrainSource
         return FakeTerrainSource(cfg, **kwargs)
-    if kind == "vision":
-        from .vision import VisionSource
-        return VisionSource(cfg, **kwargs)
+    if kind == "aruco":
+        from .aruco import ArucoSource
+        return ArucoSource(cfg, **kwargs)
     raise ValueError(f"unknown clearance_source {kind!r}")

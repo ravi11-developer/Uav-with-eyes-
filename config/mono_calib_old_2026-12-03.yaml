@@ -1,0 +1,35 @@
+image_size:
+- 1280
+- 800
+rms_px: 0.9306901715672081
+n_views: 124
+square_m: 0.025
+K:
+- - 655.924791792188
+  - 0.0
+  - 587.7414496528456
+- - 0.0
+  - 655.924791792188
+  - 390.3505445772704
+- - 0.0
+  - 0.0
+  - 1.0
+D:
+- -3.381156739243067
+- 983.8254148671308
+- 0.0015754969500622197
+- -0.0005477811868917789
+- 120.22427073186836
+- -3.343440970013848
+- 983.6650560297344
+- 480.76854685149056
+- 0.0
+- 0.0
+- 0.0
+- 0.0
+- 0.0
+- 0.0
+rotate_180: true
+note: 'BENCH-TEST ONLY (2026-12-03): old 7x10/25 mm board, rounds 3+4, square pixels,
+  outliers removed. Board never reached the left/right image edges: edge distortion
+  is extrapolated. Recalibrate before flight.'

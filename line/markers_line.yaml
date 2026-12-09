@@ -1,0 +1,47 @@
+# ArUco markers on the line: id and the spot of the CENTRE of its black square, metres, course frame.
+# x = along the line (the printed arrows point this way), y = + LEFT of the line's centre, z = height of the surface
+# (0 = floor). Origin = the START MARK: the drone's centre sits on it before take-off, facing +x.
+# Default: one marker every 10 cm on the centre line, id 0 at 10 cm, id 39 at 4.0 m (the printed PDF, ids 0-39).
+# AFTER GLUING: measure every centre from the start mark with a tape (+-5 mm) and correct x (and y if off-centre).
+# Delete the lines of markers you did not lay. The arrows must all point along +x.
+markers:
+  - {id: 0, x: 0.100, y: 0.000}
+  - {id: 1, x: 0.200, y: 0.000}
+  - {id: 2, x: 0.300, y: 0.000}
+  - {id: 3, x: 0.400, y: 0.000}
+  - {id: 4, x: 0.500, y: 0.000}
+  - {id: 5, x: 0.600, y: 0.000}
+  - {id: 6, x: 0.700, y: 0.000}
+  - {id: 7, x: 0.800, y: 0.000}
+  - {id: 8, x: 0.900, y: 0.000}
+  - {id: 9, x: 1.000, y: 0.000}
+  - {id: 10, x: 1.100, y: 0.000}
+  - {id: 11, x: 1.200, y: 0.000}
+  - {id: 12, x: 1.300, y: 0.000}
+  - {id: 13, x: 1.400, y: 0.000}
+  - {id: 14, x: 1.500, y: 0.000}
+  - {id: 15, x: 1.600, y: 0.000}
+  - {id: 16, x: 1.700, y: 0.000}
+  - {id: 17, x: 1.800, y: 0.000}
+  - {id: 18, x: 1.900, y: 0.000}
+  - {id: 19, x: 2.000, y: 0.000}
+  - {id: 20, x: 2.100, y: 0.000}
+  - {id: 21, x: 2.200, y: 0.000}
+  - {id: 22, x: 2.300, y: 0.000}
+  - {id: 23, x: 2.400, y: 0.000}
+  - {id: 24, x: 2.500, y: 0.000}
+  - {id: 25, x: 2.600, y: 0.000}
+  - {id: 26, x: 2.700, y: 0.000}
+  - {id: 27, x: 2.800, y: 0.000}
+  - {id: 28, x: 2.900, y: 0.000}
+  - {id: 29, x: 3.000, y: 0.000}
+  - {id: 30, x: 3.100, y: 0.000}
+  - {id: 31, x: 3.200, y: 0.000}
+  - {id: 32, x: 3.300, y: 0.000}
+  - {id: 33, x: 3.400, y: 0.000}
+  - {id: 34, x: 3.500, y: 0.000}
+  - {id: 35, x: 3.600, y: 0.000}
+  - {id: 36, x: 3.700, y: 0.000}
+  - {id: 37, x: 3.800, y: 0.000}
+  - {id: 38, x: 3.900, y: 0.000}
+  - {id: 39, x: 4.000, y: 0.000}
